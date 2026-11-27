@@ -1,0 +1,333 @@
+// SATI AI Project Estimator – Prisma schema
+// Phase 1 – Sprint 0/1: nhóm quản lý, tài liệu, hệ thống.
+// Các nhóm bảng còn lại (thiết kế, BOQ, vật tư, chi phí, tài chính, AI) được thiết kế trong
+// docs/DATABASE.md và sẽ thêm bằng migration ở sprint tương ứng.
+//
+// Quy tắc: UUID, created_at/updated_at, created_by/updated_by, soft delete (deleted_at),
+// tiền dùng Decimal (không dùng Float), tên bảng/cột snake_case.
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Nhóm quản lý ─────────────────────────────
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(150)
+  fullName     String    @map("full_name") @db.VarChar(150)
+  /// Hash Argon2id/bcrypt – không bao giờ lưu mật khẩu thô. Null = chưa kích hoạt đăng nhập.
+  passwordHash String?   @map("password_hash") @db.VarChar(255)
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  roles          UserRole[]
+  projectMembers ProjectMember[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+enum CustomerType {
+  COMPANY
+  GOVERNMENT
+  INDIVIDUAL
+  OTHER
+}
+
+model Customer {
+  id           String       @id @default(uuid()) @db.Uuid
+  code         String       @unique @db.VarChar(30)
+  name         String       @db.VarChar(255)
+  customerType CustomerType @default(COMPANY) @map("customer_type")
+  taxCode      String?      @map("tax_code") @db.VarChar(20)
+  address      String?      @db.VarChar(500)
+  phone        String?      @db.VarChar(30)
+  email        String?      @db.VarChar(150)
+  note         String?
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    String?      @map("created_by") @db.Uuid
+  updatedBy    String?      @map("updated_by") @db.Uuid
+  deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz(6)
+
+  contacts Contact[]
+  projects Project[]
+
+  @@index([name])
+  @@index([deletedAt])
+  @@map("customers")
+}
+
+model Contact {
+  id         String    @id @default(uuid()) @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
+  fullName   String    @map("full_name") @db.VarChar(150)
+  position   String?   @db.VarChar(100)
+  phone      String?   @db.VarChar(30)
+  email      String?   @db.VarChar(150)
+  isPrimary  Boolean   @default(false) @map("is_primary")
+  note       String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  projects Project[]
+
+  @@index([customerId])
+  @@map("contacts")
+}
+
+enum ProjectStatus {
+  DRAFT
+  INFORMATION_COMPLETED
+  DOCUMENT_UPLOADED
+  AI_ANALYSIS
+  DESIGN_REVIEW
+  BOQ_REVIEW
+  COSTING
+  ESTIMATING
+  INTERNAL_APPROVAL
+  QUOTATION_READY
+  SUBMITTED
+  AWARDED
+  LOST
+  COMPLETED
+  ARCHIVED
+}
+
+model Project {
+  id              String        @id @default(uuid()) @db.Uuid
+  /// Mã dự án tự sinh: DA-YYYY-NNNN (xem code_sequences)
+  code            String        @unique @db.VarChar(30)
+  name            String        @db.VarChar(255)
+  customerId      String?       @map("customer_id") @db.Uuid
+  contactId       String?       @map("contact_id") @db.Uuid
+  location        String?       @db.VarChar(255)
+  siteAddress     String?       @map("site_address") @db.VarChar(500)
+  projectType     String?       @map("project_type") @db.VarChar(100)
+  projectGroup    String?       @map("project_group") @db.VarChar(100)
+  areaM2          Decimal?      @map("area_m2") @db.Decimal(14, 4)
+  floors          Int?
+  headcount       Int?
+  durationDays    Int?          @map("duration_days")
+  budgetVnd       Decimal?      @map("budget_vnd") @db.Decimal(20, 4)
+  startDate       DateTime?     @map("start_date") @db.Date
+  expectedEndDate DateTime?     @map("expected_end_date") @db.Date
+  managerName     String?       @map("manager_name") @db.VarChar(150)
+  scopeOfWork     String?       @map("scope_of_work")
+  note            String?
+  status          ProjectStatus @default(DRAFT)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       String?       @map("created_by") @db.Uuid
+  updatedBy       String?       @map("updated_by") @db.Uuid
+  deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  customer      Customer?              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contact       Contact?               @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  members       ProjectMember[]
+  settings      ProjectSetting[]
+  statusHistory ProjectStatusHistory[]
+  documents     ProjectDocument[]
+
+  @@index([status])
+  @@index([customerId])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("projects")
+}
+
+/// Bộ đếm sinh mã tự động (dự án theo năm: PROJECT-2026; khách hàng: CUSTOMER).
+/// Tăng nguyên tử bằng INSERT ... ON CONFLICT để không trùng mã khi tạo đồng thời.
+model CodeSequence {
+  key       String   @id @db.VarChar(50)
+  lastValue Int      @default(0) @map("last_value")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("code_sequences")
+}
+
+model ProjectMember {
+  projectId String   @map("project_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roleCode  String   @map("role_code") @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@map("project_members")
+}
+
+/// Thông số riêng từng dự án (key/value có kiểu) – không dùng tỷ lệ cố định cho mọi dự án.
+model ProjectSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  key       String   @db.VarChar(100)
+  value     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, key])
+  @@map("project_settings")
+}
+
+model ProjectStatusHistory {
+  id         String         @id @default(uuid()) @db.Uuid
+  projectId  String         @map("project_id") @db.Uuid
+  fromStatus ProjectStatus? @map("from_status")
+  toStatus   ProjectStatus  @map("to_status")
+  note       String?        @db.VarChar(1000)
+  changedBy  String?        @map("changed_by") @db.Uuid
+  changedAt  DateTime       @default(now()) @map("changed_at") @db.Timestamptz(6)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, changedAt])
+  @@map("project_status_history")
+}
+
+// ───────────────────────────── Nhóm tài liệu ─────────────────────────────
+
+enum DocumentCategory {
+  CUSTOMER_REQUEST
+  DRAWING
+  BOQ
+  QUOTATION
+  SPECIFICATION
+  PHOTO
+  CONTRACT
+  OTHER
+}
+
+model ProjectDocument {
+  id               String           @id @default(uuid()) @db.Uuid
+  projectId        String           @map("project_id") @db.Uuid
+  title            String           @db.VarChar(255)
+  category         DocumentCategory @default(OTHER)
+  description      String?          @db.VarChar(1000)
+  /// Tài liệu mật: phải cảnh báo trước khi gửi tới AI bên ngoài.
+  isConfidential   Boolean          @default(false) @map("is_confidential")
+  currentVersionNo Int              @default(1) @map("current_version_no")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy        String?          @map("created_by") @db.Uuid
+  updatedBy        String?          @map("updated_by") @db.Uuid
+  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(6)
+
+  project  Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  versions DocumentVersion[]
+
+  @@index([projectId, deletedAt])
+  @@map("project_documents")
+}
+
+/// Mỗi lần tải lên là một phiên bản mới; không ghi đè file cũ.
+model DocumentVersion {
+  id               String   @id @default(uuid()) @db.Uuid
+  documentId       String   @map("document_id") @db.Uuid
+  versionNo        Int      @map("version_no")
+  originalFileName String   @map("original_file_name") @db.VarChar(255)
+  extension        String   @db.VarChar(10)
+  mimeType         String   @map("mime_type") @db.VarChar(150)
+  sizeBytes        BigInt   @map("size_bytes")
+  sha256           String   @db.Char(64)
+  /// Đường dẫn tương đối trong STORAGE_ROOT
+  storagePath      String   @map("storage_path") @db.VarChar(500)
+  note             String?  @db.VarChar(1000)
+  uploadedBy       String?  @map("uploaded_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@unique([documentId, versionNo])
+  @@index([sha256])
+  @@map("document_versions")
+}
+
+// ───────────────────────────── Nhóm hệ thống ─────────────────────────────
+
+model SystemSetting {
+  key       String   @id @db.VarChar(100)
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  @@map("system_settings")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String   @map("entity_id") @db.VarChar(50)
+  action     String   @db.VarChar(50)
+  before     Json?
+  after      Json?
+  userId     String?  @map("user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

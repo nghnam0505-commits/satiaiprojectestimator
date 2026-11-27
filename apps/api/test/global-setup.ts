@@ -1,0 +1,26 @@
+import { execSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+/**
+ * Chuẩn bị database kiểm thử riêng (DATABASE_URL_TEST) – KHÔNG chạy trên database thật.
+ * Áp dụng migration, xóa dữ liệu nghiệp vụ, seed dữ liệu nền.
+ */
+export default async function globalSetup() {
+  const repoRoot = path.resolve(__dirname, '..', '..', '..');
+  const envFile = path.join(repoRoot, '.env');
+  if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
+  const url = process.env.DATABASE_URL_TEST;
+  if (!url) throw new Error('Thiếu DATABASE_URL_TEST (database riêng cho kiểm thử)');
+  if (url === process.env.DATABASE_URL) throw new Error('DATABASE_URL_TEST không được trùng DATABASE_URL');
+  const env = { ...process.env, DATABASE_URL: url };
+  execSync('npx prisma migrate deploy', { cwd: repoRoot, env, stdio: 'pipe' });
+  execSync(
+    `npx prisma db execute --stdin --schema prisma/schema.prisma`,
+    {
+      cwd: repoRoot, env, stdio: ['pipe', 'pipe', 'pipe'],
+      input: 'TRUNCATE audit_logs, document_versions, project_documents, project_status_history, project_settings, project_members, projects, contacts, customers, code_sequences RESTART IDENTITY CASCADE;',
+    },
+  );
+  execSync('npx tsx prisma/seed/seed.ts', { cwd: repoRoot, env, stdio: 'pipe' });
+}

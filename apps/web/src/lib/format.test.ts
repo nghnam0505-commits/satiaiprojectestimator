@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { formatBytes, formatDate, formatNumber, formatVnd, parseVndInput } from './format';
+
+describe('format', () => {
+  it('định dạng VNĐ không qua floating-point', () => {
+    expect(formatVnd('2900000000')).toBe('2.900.000.000 ₫');
+    expect(formatVnd('123456789012345678')).toBe('123.456.789.012.345.678 ₫');
+    expect(formatVnd('3000000000.5000')).toBe('3.000.000.000,5 ₫');
+    expect(formatVnd(null)).toBe('—');
+  });
+  it('định dạng số', () => {
+    expect(formatNumber('350.5000')).toBe('350,5');
+    expect(formatNumber(1200)).toBe('1.200');
+  });
+  it('ngày lưu UTC hiển thị đúng ngày', () => {
+    expect(formatDate('2026-12-01T00:00:00.000Z')).toBe('1/12/2026');
+  });
+  it('parse tiền nhập kiểu Việt Nam', () => {
+    expect(parseVndInput('1.500.000')).toBe('1500000');
+    expect(parseVndInput('1.500.000,25 ₫')).toBe('1500000.25');
+    expect(parseVndInput('')).toBe('');
+  });
+  it('dung lượng', () => {
+    expect(formatBytes('2048')).toBe('2.0 KB');
+  });
+});

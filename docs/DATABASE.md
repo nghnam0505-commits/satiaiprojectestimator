@@ -1,0 +1,120 @@
+# Thiết kế cơ sở dữ liệu – SATI AI Project Estimator
+
+PostgreSQL 16 · Prisma 6 · Cập nhật: 27/11/2026 (Sprint 1)
+
+## 1. Quy tắc chung
+
+| Quy tắc | Cách áp dụng |
+|---|---|
+| Khóa chính | UUID (`@db.Uuid`, sinh bởi Prisma) |
+| Thời gian | `created_at`, `updated_at` kiểu `timestamptz` |
+| Người thao tác | `created_by`, `updated_by` (UUID người dùng) trên bảng nghiệp vụ |
+| Xóa | Soft delete bằng `deleted_at` cho dữ liệu nghiệp vụ; không xóa lịch sử giá, lịch sử dự toán |
+| Tiền | `Decimal(20,4)`; đơn giá tối đa 4 chữ số thập phân; thành tiền/tổng làm tròn đến đồng (ROUND_HALF_UP) bằng `@sati/calculation-engine` |
+| Tỷ lệ | `Decimal(9,6)` dạng thập phân (0.2 = 20%) |
+| Khối lượng | `Decimal(18,4)` |
+| Tên | Bảng/cột `snake_case` (`@@map`, `@map`), model Prisma `PascalCase` |
+| Version | Thiết kế, BOQ, dự toán, báo giá có bảng revision; báo giá phát hành lưu snapshot JSON bất biến |
+| Audit | `audit_logs` ghi before/after trong cùng transaction |
+| Toàn vẹn | Khóa ngoại `ON DELETE RESTRICT` cho dữ liệu nghiệp vụ, `CASCADE` chỉ cho bảng con thuần kỹ thuật |
+
+## 2. Bảng đã triển khai (migration `init_sprint0_sprint1`)
+
+### 2.1. Nhóm quản lý
+| Bảng | Mục đích | Ghi chú |
+|---|---|---|
+| `users` | Người dùng | `password_hash` (null = chưa bật đăng nhập Phase 1) |
+| `roles` | 7 vai trò: ADMIN, PROJECT_MANAGER, TECHNICAL_ENGINEER, ESTIMATOR, PURCHASING, ACCOUNTANT, VIEWER | seed |
+| `permissions` | 18 quyền dạng `module.action` | seed |
+| `role_permissions` | Quyền của vai trò | bổ sung so với danh sách gốc để chuẩn hóa N-N |
+| `user_roles` | Vai trò của người dùng | |
+| `customers` | Khách hàng, mã `KH-NNNN` | soft delete; không xóa được khi còn dự án |
+| `contacts` | Người liên hệ của khách hàng | một người liên hệ chính / khách hàng |
+| `projects` | Dự án, mã `DA-YYYY-NNNN`, đủ 17 trường Module 02, `status` enum 15 trạng thái | index: status, customer_id, created_at, deleted_at |
+| `project_members` | Thành viên dự án (Phase 2 phân quyền theo dự án) | |
+| `project_settings` | Thông số riêng từng dự án (key/JSON) – margin mục tiêu, dự phòng, quản lý phí… | không dùng tỷ lệ cố định cho mọi dự án |
+| `project_status_history` | Lịch sử chuyển trạng thái | bổ sung |
+| `code_sequences` | Bộ đếm sinh mã nguyên tử | bổ sung |
+
+### 2.2. Nhóm tài liệu
+| Bảng | Mục đích |
+|---|---|
+| `project_documents` | Tài liệu logic của dự án: tiêu đề, loại (8 loại), mô tả, cờ **tài liệu mật**, `current_version_no` |
+| `document_versions` | Mỗi lần tải lên = 1 phiên bản: tên gốc, phần mở rộng, MIME, dung lượng, **SHA-256**, đường dẫn lưu trữ tương đối |
+
+### 2.3. Nhóm hệ thống
+| Bảng | Mục đích |
+|---|---|
+| `system_settings` | Cấu hình hệ thống (thông tin công ty, tiền tệ, quy tắc làm tròn) |
+| `audit_logs` | Nhật ký thay đổi |
+
+## 3. Thiết kế các nhóm bảng cho sprint sau
+
+Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).
+
+### 3.1. Tài liệu nâng cao (Sprint 6–7)
+- `document_pages` (document_version_id, page_no, width, height, image_path, text_content)
+- `document_extractions` (document_version_id, kind: TEXT|TABLE|DIMENSION|CAD_OBJECT|BOQ_ROW, payload JSON, method, confidence `Decimal(5,4)`, verification_status: UNVERIFIED|VERIFIED|REJECTED)
+- `drawing_layers` (document_version_id, name, color, object_count)
+- `drawing_objects` (layer_id, type: LINE|POLYLINE|BLOCK|TEXT|DIMENSION, geometry JSON, block_name, text, measured_value, unit)
+- `extraction_sources` – **truy xuất nguồn gốc** dùng chung: file, phiên bản, trang/sheet, layer, vùng tham chiếu (bbox/cell range), phương pháp, độ tin cậy, trạng thái xác minh.
+
+### 3.2. Thiết kế (Sprint 6)
+- `disciplines` (code: INTERIOR, ELECTRICAL, NETWORK, MEP_ELV, EQUIPMENT, …; cho phép thêm mới)
+- `design_options` (project_id, discipline_id, title, status: AI_DRAFT|PENDING_REVIEW|APPROVED|REJECTED|REVISED, current_revision)
+- `design_revisions` (option_id, revision_no, content JSON, source: AI|USER, ai_task_id)
+- `design_items`, `technical_notes`, `design_approvals` (approver, decision, note, at)
+
+### 3.3. BOQ (Sprint 3)
+- `boq_sheets` (project_id, name, status, current_revision)
+- `boq_categories` (sheet_id, parent_id, discipline_id, code, name, sort_order) – cây Bộ môn → Nhóm → Hạng mục
+- `boq_items`: boq_code, project_id, discipline_id, category_id, material_id, item_type (MATERIAL|EQUIPMENT|LABOR|CONSUMABLE|SERVICE|WORK_PACKAGE), name, spec, brand, model, origin, unit_id, quantity `Decimal(18,4)`, formula_id, unit_cost `Decimal(20,4)`, cost_amount `Decimal(20,4)`, data_source, note, approval_status, locked
+- `boq_formulas` (type: LxW|LxWxH|QTY_x_POSITIONS|POINTS_x_NORM|DRAWING|MANUAL, inputs JSON, contingency_factor nullable + confirmed_by – **hệ số dự phòng phải được người dùng xác nhận**)
+- `boq_item_sources` → `extraction_sources`
+- `boq_revisions` (snapshot JSON), `boq_approvals`
+- Thư viện định mức: `norms` (code, name, unit, version, scope, reference_source, confirmed_by), `norm_items`
+
+### 3.4. Vật tư (Sprint 2)
+- `material_categories` (cây), `materials` (code, name, category, discipline, brand, model, spec, origin, unit, description, image_path, is_active)
+- `material_brands`, `suppliers`, `material_suppliers`
+- `supplier_quotes` (supplier, material, purchase_price, tax_rate, shipping_cost, discount, **landed_cost** tính bằng engine, quote_date, valid_until, file_document_id, cost_basis: EX_VAT|INC_VAT|DELIVERED_SITE|WAREHOUSE|WITH_SHIPPING)
+- `material_price_history` – **chỉ INSERT**, không UPDATE/DELETE (trigger chặn ở database)
+- `units`, `unit_conversions`
+- Import Excel: `import_batches` (file, sheet, header_row, column_mapping JSON, status), `import_rows` (raw JSON, parsed JSON, errors JSON, decision)
+
+### 3.5. Chi phí (Sprint 4)
+- `cost_categories` (DIRECT|INDIRECT + nhóm con), `project_costs` (project, category, amount, basis, note)
+- `labor_rates`, `labor_items`, `cost_allocations`
+- `contingency_settings` (project, mode: RATE|AMOUNT, rate, base: DIRECT|DIRECT_AND_INDIRECT, amount, basis_note)
+- `tax_rates` (code, rate `Decimal(9,6)`, applies_to, is_taxable) – **không hardcode 8%/10%**
+- `project_cost_summaries` (snapshot tổng hợp theo lần tính)
+
+### 3.6. Tài chính (Sprint 4–5)
+- `estimate_revisions`, `estimate_items`
+- `profit_settings` (project, method: MARGIN, target_margin, per-discipline/per-category override)
+- `discount_settings`
+- `quotation_headers`, `quotation_items` (**không có cột giá vốn**), `quotation_revisions` (snapshot JSON bất biến khi phát hành)
+
+### 3.7. AI (Sprint 6)
+- `ai_providers` (code, enabled, **api_key_encrypted** AES-256-GCM bằng `APP_ENCRYPTION_KEY`, key_last4), `ai_models` (capabilities: text/vision/file/reasoning, context_window, price_in/out), `ai_tasks`, `ai_conversations`, `ai_messages` (role, content, **content_origin**: EXTRACTED|INFERRED|USER_INPUT|UNVERIFIED), `ai_usage_logs` (tokens, cost estimate, error), `ai_prompt_templates`
+
+### 3.8. Hệ thống (Sprint 5, 8)
+- `approval_logs`, `export_logs` (loại tài liệu, file, checksum, người xuất), `backup_logs`
+
+## 4. Sơ đồ quan hệ (Sprint 1)
+
+```
+customers 1──n contacts
+customers 1──n projects n──1 contacts (người liên hệ của dự án)
+projects  1──n project_status_history
+projects  1──n project_documents 1──n document_versions
+projects  1──n project_settings
+projects  n──n users (project_members)
+users     n──n roles (user_roles) n──n permissions (role_permissions)
+```
+
+## 5. Migration và seed
+
+- Tạo/áp dụng migration khi phát triển: `pnpm db:migrate`
+- Áp dụng trên máy chạy thật / Docker: `pnpm db:deploy` (container API tự chạy khi khởi động)
+- Seed dữ liệu nền (vai trò, quyền, người dùng mặc định, tên công ty, cấu hình tiền tệ): `pnpm db:seed` – chạy lại nhiều lần an toàn. **Seed không tạo dự án, khách hàng hay giá giả.**

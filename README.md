@@ -1,0 +1,48 @@
+# SATI AI Project Estimator
+
+Hệ thống AI hỗ trợ thiết kế, bóc tách khối lượng và lập dự toán thi công – **Công ty Cổ phần SatiGroup**.
+Phase 1 · Local PC · Tiếng Việt · VND · Local-first, Cloud-ready.
+
+> Trạng thái: **Sprint 0 + Sprint 1 hoàn thành** (quản lý dự án, khách hàng, hồ sơ/bản vẽ, trạng thái, dashboard, phân tích cấu trúc Excel). Xem [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+
+## Chạy nhanh (Docker Desktop)
+
+```bash
+cp .env.example .env      # đổi POSTGRES_PASSWORD (và trong DATABASE_URL)
+docker compose up -d --build
+```
+Mở http://localhost:3000. Chi tiết, sao lưu thủ công, xử lý sự cố: [docs/INSTALLATION_GUIDE.md](docs/INSTALLATION_GUIDE.md).
+
+## Phát triển
+
+```bash
+pnpm install
+pnpm build:packages
+pnpm db:deploy && pnpm db:seed
+pnpm dev:api          # http://localhost:4000/api
+pnpm dev:web          # http://localhost:3000
+./scripts/check-all.sh   # lint + typecheck + unit + integration + Python
+pnpm --filter @sati/web test:ui   # kiểm thử thao tác trên Chrome (cần API + Web đang chạy)
+```
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+|---|---|
+| `apps/api` | NestJS REST API (Prisma, PostgreSQL) |
+| `apps/web` | Next.js 15 + Tailwind (giao diện tiếng Việt) |
+| `services/document-processor` | Python FastAPI – xử lý Excel (PDF/CAD ở sprint sau) |
+| `packages/calculation-engine` | Engine tài chính Decimal: Margin, VAT, chiết khấu, dự phòng |
+| `packages/shared-types` | Trạng thái, nhãn tiếng Việt, schema Zod dùng chung |
+| `prisma` | Schema, migration, seed dữ liệu nền |
+| `storage` | File dự án, export, backup (không commit) |
+| `docs` | Tài liệu |
+
+## Tài liệu
+
+[Kiến trúc](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md) · [Kế hoạch](docs/IMPLEMENTATION_PLAN.md) · [Trạng thái](docs/PROJECT_STATUS.md) · [API](docs/API_SPEC.md) · [Tính toán tài chính](docs/COST_CALCULATION.md) · [Xử lý tài liệu](docs/DOCUMENT_PROCESSING.md) · [Yêu cầu nghiệp vụ](docs/BUSINESS_REQUIREMENTS.md) · [Hướng dẫn sử dụng](docs/USER_GUIDE.md) · [Cài đặt](docs/INSTALLATION_GUIDE.md) · [Báo cáo kiểm thử](docs/TEST_REPORT.md) · [Changelog](CHANGELOG.md)
+
+Các tài liệu AI_PROVIDER_GUIDE, BACKUP_RESTORE, SOFTWARE_REQUIREMENTS, DEPLOYMENT sẽ được tạo ở sprint triển khai chức năng tương ứng (S6, S8).
+
+## Bảo mật Phase 1
+Chưa có đăng nhập (một người dùng trên một máy) – mọi cổng chỉ mở trên `127.0.0.1`. **Không mở cổng ra mạng LAN/Internet** trước khi có Sprint 8 (đăng nhập + phân quyền).

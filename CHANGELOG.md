@@ -1,0 +1,22 @@
+# Changelog
+
+## [0.1.0] – 27/11/2026 – Sprint 0 + Sprint 1
+
+### Sprint 0 – Khởi tạo
+- Monorepo pnpm: `apps/api` (NestJS 11), `apps/web` (Next.js 15), `services/document-processor` (FastAPI), `packages/shared-types`, `packages/calculation-engine`.
+- Prisma 6 + PostgreSQL 16: migration `init_sprint0_sprint1`, seed vai trò/quyền/người dùng mặc định/cấu hình công ty (không dữ liệu giả).
+- Docker Compose 4 dịch vụ (db, document-processor, api, web), cổng chỉ mở trên 127.0.0.1.
+- Engine tài chính Decimal: tổng giá thành, dự phòng, Margin, lợi nhuận, chiết khấu, VAT cấu hình, cảnh báo margin, khối lượng.
+- Health check: database, thư mục lưu trữ, document-processor.
+- Tài liệu kiến trúc, database, kế hoạch, trạng thái.
+
+### Sprint 1 – Project Management
+- Dự án: CRUD, mã DA-YYYY-NNNN tự sinh nguyên tử, tìm kiếm, lọc, phân trang, xóa mềm có xác nhận mã.
+- Khách hàng + người liên hệ (mã KH-NNNN).
+- Trạng thái dự án: 15 trạng thái, ma trận chuyển hợp lệ, lịch sử.
+- Tài liệu: tải lên 10 định dạng, phiên bản không ghi đè, SHA-256, phát hiện trùng, tài liệu mật, tải xuống tên tiếng Việt, xóa mềm.
+- Phân tích cấu trúc Excel: tiêu đề 2 tầng, loại giá, lỗi #REF!/#DIV/0!, dòng mô tả bổ sung, dòng tổng.
+- Dashboard: số dự án theo nhóm trạng thái, ngân sách dự kiến, dự án gần đây, bộ lọc; chỉ số tài chính hiển thị "—" kèm lý do.
+- Audit log cho mọi thao tác ghi.
+- Giao diện tiếng Việt (Navy/White/Gray/Blue), sidebar 15 mục (mục chưa triển khai hiển thị thông báo sprint dự kiến).
+- Kiểm thử: 39 unit, 29 integration, 8 Python, 13 bước UI.

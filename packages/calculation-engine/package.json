@@ -1,0 +1,16 @@
+{
+  "name": "@sati/calculation-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Engine tính toán tài chính (Decimal, không dùng floating-point) – SATI AI Project Estimator",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": { "decimal.js": "10.6.0" },
+  "devDependencies": { "typescript": "5.9.3", "vitest": "^3.2.4" }
+}

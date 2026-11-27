@@ -1,0 +1,31 @@
+{
+  "name": "sati-ai-project-estimator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SATI AI Project Estimator – Hệ thống AI thiết kế, bóc tách khối lượng và lập dự toán thi công (SatiGroup)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=20.11" },
+  "scripts": {
+    "build:packages": "pnpm --filter @sati/shared-types --filter @sati/calculation-engine run build",
+    "build": "pnpm build:packages && pnpm --filter @sati/api run build && pnpm --filter @sati/web run build",
+    "dev:api": "pnpm --filter @sati/api run start:dev",
+    "dev:web": "pnpm --filter @sati/web run dev",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed/seed.ts",
+    "lint": "pnpm -r run lint",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r run test",
+    "test:e2e": "pnpm --filter @sati/api run test:e2e"
+  },
+  "prisma": { "schema": "prisma/schema.prisma", "seed": "tsx prisma/seed/seed.ts" },
+  "devDependencies": {
+    "prisma": "6.19.3",
+    "tsx": "^4.19.0",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3"
+  }
+}

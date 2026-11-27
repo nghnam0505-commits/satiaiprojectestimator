@@ -1,0 +1,189 @@
+import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { openAsBlob } from 'node:fs';
+import { getExtension, isAllowedDocument, ALLOWED_DOCUMENT_EXTENSIONS, type DocumentUploadMeta } from '@sati/shared-types';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { CurrentUserService } from '../common/current-user.service';
+import { loadEnv } from '../config/env';
+import { decodeOriginalName, StorageService } from './storage.service';
+
+const MIME_BY_EXT: Record<string, string> = {
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xls: 'application/vnd.ms-excel',
+  csv: 'text/csv',
+  dwg: 'application/acad',
+  dxf: 'image/vnd.dxf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
+
+@Injectable()
+export class DocumentsService {
+  private readonly logger = new Logger(DocumentsService.name);
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    private readonly audit: AuditService,
+    private readonly currentUser: CurrentUserService,
+  ) {}
+
+  async list(projectId: string) {
+    await this.assertProject(projectId);
+    const docs = await this.prisma.projectDocument.findMany({
+      where: { projectId, deletedAt: null },
+      include: { versions: { orderBy: { versionNo: 'desc' }, take: 1 } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return docs.map(({ versions, ...d }) => ({ ...d, latestVersion: versions[0] ?? null }));
+  }
+
+  async get(projectId: string, documentId: string) {
+    const doc = await this.prisma.projectDocument.findFirst({
+      where: { id: documentId, projectId, deletedAt: null },
+      include: { versions: { orderBy: { versionNo: 'desc' } } },
+    });
+    if (!doc) throw new NotFoundException('Không tìm thấy tài liệu');
+    return doc;
+  }
+
+  async upload(projectId: string, file: Express.Multer.File | undefined, meta: DocumentUploadMeta & { title?: string }) {
+    if (!file) throw new BadRequestException('Chưa chọn file');
+    try {
+      await this.assertProject(projectId);
+      const originalName = decodeOriginalName(file.originalname);
+      const ext = this.assertExtension(originalName);
+      const userId = await this.currentUser.getId();
+      const sha256 = await this.storage.sha256(file.path);
+      const duplicate = await this.findDuplicate(projectId, sha256);
+
+      const doc = await this.prisma.projectDocument.create({
+        data: {
+          projectId,
+          title: meta.title?.trim() || originalName,
+          category: meta.category,
+          description: meta.description,
+          isConfidential: meta.isConfidential,
+          currentVersionNo: 1,
+          createdBy: userId,
+          updatedBy: userId,
+        },
+      });
+      try {
+        const storagePath = await this.storage.storeVersion(file.path, projectId, doc.id, 1, originalName);
+        const version = await this.prisma.$transaction(async (tx) => {
+          const v = await tx.documentVersion.create({
+            data: {
+              documentId: doc.id, versionNo: 1, originalFileName: originalName, extension: ext,
+              mimeType: MIME_BY_EXT[ext] ?? file.mimetype, sizeBytes: BigInt(file.size), sha256, storagePath, uploadedBy: userId,
+            },
+          });
+          await this.audit.log({ entityType: 'document', entityId: doc.id, action: 'UPLOAD', after: { ...doc, version: v }, userId }, tx);
+          return v;
+        });
+        return { ...doc, latestVersion: version, duplicateOf: duplicate };
+      } catch (e) {
+        await this.prisma.projectDocument.delete({ where: { id: doc.id } }).catch(() => undefined);
+        throw e;
+      }
+    } finally {
+      await this.storage.removeTemp(file.path);
+    }
+  }
+
+  async addVersion(projectId: string, documentId: string, file: Express.Multer.File | undefined, note?: string) {
+    if (!file) throw new BadRequestException('Chưa chọn file');
+    try {
+      const doc = await this.get(projectId, documentId);
+      const originalName = decodeOriginalName(file.originalname);
+      const ext = this.assertExtension(originalName);
+      const userId = await this.currentUser.getId();
+      const sha256 = await this.storage.sha256(file.path);
+      if (doc.versions[0]?.sha256 === sha256) {
+        throw new BadRequestException('File giống hệt phiên bản hiện tại, không cần tải lên lại');
+      }
+      const versionNo = doc.currentVersionNo + 1;
+      const storagePath = await this.storage.storeVersion(file.path, projectId, documentId, versionNo, originalName);
+      return await this.prisma.$transaction(async (tx) => {
+        // Khóa lạc quan theo currentVersionNo để tránh hai người cùng tạo một số phiên bản.
+        const r = await tx.projectDocument.updateMany({
+          where: { id: documentId, currentVersionNo: doc.currentVersionNo },
+          data: { currentVersionNo: versionNo, updatedBy: userId },
+        });
+        if (r.count !== 1) throw new BadRequestException('Tài liệu vừa được cập nhật, vui lòng tải lại');
+        const v = await tx.documentVersion.create({
+          data: {
+            documentId, versionNo, originalFileName: originalName, extension: ext,
+            mimeType: MIME_BY_EXT[ext] ?? file.mimetype, sizeBytes: BigInt(file.size), sha256, storagePath, note, uploadedBy: userId,
+          },
+        });
+        await this.audit.log({ entityType: 'document', entityId: documentId, action: 'NEW_VERSION', after: v, userId }, tx);
+        return v;
+      });
+    } finally {
+      await this.storage.removeTemp(file.path);
+    }
+  }
+
+  async getVersionFile(projectId: string, documentId: string, versionNo: number) {
+    const doc = await this.get(projectId, documentId);
+    const v = doc.versions.find((x) => x.versionNo === versionNo);
+    if (!v) throw new NotFoundException('Không tìm thấy phiên bản tài liệu');
+    return { version: v, absPath: this.storage.resolve(v.storagePath) };
+  }
+
+  /** Xóa mềm: ẩn khỏi danh sách, file và lịch sử phiên bản vẫn giữ để phục hồi/kiểm tra. */
+  async remove(projectId: string, documentId: string, confirm: boolean) {
+    if (!confirm) throw new BadRequestException('Cần xác nhận trước khi xóa tài liệu (confirm=true)');
+    const doc = await this.get(projectId, documentId);
+    const userId = await this.currentUser.getId();
+    return this.prisma.$transaction(async (tx) => {
+      await tx.projectDocument.update({ where: { id: documentId }, data: { deletedAt: new Date(), updatedBy: userId } });
+      await this.audit.log({ entityType: 'document', entityId: documentId, action: 'SOFT_DELETE', before: { ...doc, versions: undefined }, userId }, tx);
+      return { id: documentId, deleted: true };
+    });
+  }
+
+  /** Gửi file Excel sang document-processor (Python) để phân tích cấu trúc sheet. Không gọi AI. */
+  async excelStructure(projectId: string, documentId: string, versionNo: number) {
+    const { version, absPath } = await this.getVersionFile(projectId, documentId, versionNo);
+    if (!['xlsx', 'xlsm'].includes(version.extension)) {
+      throw new BadRequestException('Chỉ phân tích được file .xlsx (file .xls cần lưu lại dạng .xlsx)');
+    }
+    const url = `${loadEnv().DOCUMENT_PROCESSOR_URL}/excel/inspect`;
+    const form = new FormData();
+    form.append('file', await openAsBlob(absPath), version.originalFileName);
+    let res: Response;
+    try {
+      res = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(120_000) });
+    } catch (e) {
+      this.logger.warn(`Không kết nối được document-processor: ${(e as Error).message}`);
+      throw new ServiceUnavailableException('Dịch vụ xử lý tài liệu (document-processor) chưa chạy hoặc không phản hồi');
+    }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new BadRequestException((body as { detail?: string }).detail ?? 'Không phân tích được file Excel');
+    return { source: { documentId, versionNo, fileName: version.originalFileName, sha256: version.sha256 }, ...body };
+  }
+
+  private assertExtension(fileName: string) {
+    if (!isAllowedDocument(fileName)) {
+      throw new BadRequestException(`Định dạng file không được hỗ trợ. Cho phép: ${ALLOWED_DOCUMENT_EXTENSIONS.join(', ')}`);
+    }
+    return getExtension(fileName);
+  }
+
+  private async assertProject(projectId: string) {
+    const p = await this.prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { id: true } });
+    if (!p) throw new NotFoundException('Không tìm thấy dự án');
+  }
+
+  private async findDuplicate(projectId: string, sha256: string) {
+    const v = await this.prisma.documentVersion.findFirst({
+      where: { sha256, document: { projectId, deletedAt: null } },
+      include: { document: { select: { id: true, title: true } } },
+    });
+    return v ? { documentId: v.document.id, title: v.document.title, versionNo: v.versionNo } : null;
+  }
+}
