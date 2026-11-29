@@ -66,3 +66,14 @@ export function rateToPercent(rate: string | null | undefined): string {
   const frac = fp.slice(2).replace(/0+$/, '');
   return frac ? `${int},${frac}` : int;
 }
+
+/**
+ * Khối lượng nhập tay: "1.234,5" (kiểu Việt Nam) → "1234.5"; "3.5" / "1.10" (một dấu chấm, không phải nhóm nghìn) giữ nguyên.
+ * "1.100" được hiểu là một nghìn một trăm (nhóm nghìn) – giao diện luôn hiển thị lại số đã hiểu để người dùng kiểm tra.
+ */
+export function parseQty(input: string): string {
+  const s = input.trim().replace(/\s/g, '');
+  if (!s) return '';
+  if (/^\d+(\.\d+)?$/.test(s) && !/^\d{1,3}(\.\d{3})+$/.test(s)) return s;
+  return parseVndInput(s);
+}

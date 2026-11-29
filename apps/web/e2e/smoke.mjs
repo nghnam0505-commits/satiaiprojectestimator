@@ -1,5 +1,5 @@
 /**
- * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 + Sprint 2.
+ * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 + Sprint 2 + Sprint 3.
  * Yêu cầu: API (4000), Web (3000) đang chạy, có Chrome/Chromium.
  * Chạy: CHROME_PATH=/usr/bin/google-chrome node e2e/smoke.mjs [thư-mục-ảnh]
  * Lưu ý: test TẠO dữ liệu thật trong database đang kết nối (tên có tiền tố "[KIỂM THỬ]").
@@ -27,8 +27,10 @@ const step = async (name, fn) => {
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'vi-VN' });
 const consoleErrors = [];
-page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text() + ' @ ' + m.location().url));
-page.on('response', (r) => r.status() >= 400 && consoleErrors.push(`HTTP ${r.status()} ${r.url()}`));
+// Ngoại lệ duy nhất: GET /projects/:id/boq trả 404 khi dự án CHƯA có BOQ (trạng thái hợp lệ, trang hiển thị nút “Tạo bảng BOQ”).
+const expected404 = (url) => /\/api\/projects\/[0-9a-f-]+\/boq$/.test(url);
+page.on('console', (m) => m.type() === 'error' && !expected404(m.location().url) && consoleErrors.push(m.text() + ' @ ' + m.location().url));
+page.on('response', (r) => r.status() >= 400 && !(r.status() === 404 && expected404(r.url())) && consoleErrors.push(`HTTP ${r.status()} ${r.url()}`));
 
 try {
   await step('Mở trang Tổng quan', async () => {
@@ -203,8 +205,131 @@ try {
     await page.getByText(/Vật tư chưa có giá: \d+/).waitFor();
   });
 
+  await step('BOQ: mở từ trang dự án và tạo bảng BOQ', async () => {
+    await page.goto(`${BASE}/projects`);
+    await page.getByLabel('Tìm kiếm').fill(stamp);
+    await page.getByRole('link', { name: projectName }).click();
+    await page.getByRole('heading', { name: projectName }).waitFor();
+    await page.getByRole('link', { name: 'Bóc tách BOQ' }).last().click();
+    await page.getByRole('button', { name: 'Tạo bảng BOQ' }).click();
+    await page.getByText('Chưa có nhóm nào.').waitFor();
+  });
+
+  await step('BOQ: thêm nhóm theo bộ môn', async () => {
+    await page.getByRole('button', { name: 'Nhóm', exact: true }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Bộ môn').selectOption({ label: 'Hạ tầng mạng và CNTT' });
+    await dlg.getByLabel('Tên nhóm').fill('Mạng LAN tầng 1');
+    await dlg.getByRole('button', { name: 'Thêm nhóm' }).click();
+    await page.getByTestId('boq-cat-NETWORK_IT.01').waitFor();
+  });
+
+  await step('BOQ: công thức Dài × Rộng × hệ số 1,10 phải xác nhận hệ số', async () => {
+    await page.getByRole('button', { name: 'Dòng', exact: true }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Tên hạng mục').fill('Sàn nâng kỹ thuật');
+    await dlg.getByLabel('Đơn vị tính').fill('m2');
+    await dlg.getByLabel('Công thức').selectOption('L_W');
+    await dlg.getByLabel('Dài', { exact: true }).fill('100');
+    await dlg.getByLabel('Rộng', { exact: true }).fill('35');
+    await dlg.getByLabel('Hệ số', { exact: true }).fill('1,10');
+    await dlg.getByRole('button', { name: 'Lưu dòng' }).click();
+    await dlg.getByRole('alert').filter({ hasText: /xác nhận/ }).waitFor();
+    await dlg.getByLabel('Xác nhận hệ số').check();
+    await dlg.getByRole('button', { name: 'Lưu dòng' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    const row = page.getByTestId('boq-row-BOQ-0001');
+    await row.getByText('3.850', { exact: true }).waitFor();
+    await row.getByText('100 × 35 × 1.1 = 3850').waitFor();
+  });
+
+  await step('BOQ: thêm dòng lấy giá vốn từ thư viện vật tư', async () => {
+    await page.getByRole('button', { name: 'Dòng', exact: true }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Tìm vật tư').fill(stamp);
+    await dlg.getByRole('button', { name: new RegExp(`Switch PoE 24 cổng ${stamp}`) }).click();
+    await dlg.getByLabel('Khối lượng').fill('2');
+    await dlg.getByRole('button', { name: 'Lưu dòng' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    const row = page.getByTestId('boq-row-BOQ-0002');
+    await row.getByText('20.000.000 ₫').waitFor();
+    await row.getByText('Thư viện').waitFor();
+  });
+
+  await step('BOQ: sửa nhanh ô khối lượng và đơn giá vốn (kiểu Excel)', async () => {
+    const row = page.getByTestId('boq-row-BOQ-0001');
+    await row.locator('td[data-field="quantity"]').click();
+    await page.getByLabel('Sửa quantity').fill('4.000');
+    await page.getByLabel('Sửa quantity').press('Enter');
+    await row.getByText('4.000', { exact: true }).waitFor();
+    await row.locator('td[data-field="unitCost"]').click();
+    await page.getByLabel('Sửa unitCost').fill('450.000');
+    await page.getByLabel('Sửa unitCost').press('Enter');
+    await page.getByLabel('Nguồn giá vốn nhập tay').fill('Báo giá NCC sàn nâng 20/11/2026');
+    await page.getByRole('button', { name: 'Lưu giá vốn' }).click();
+    await row.getByText('1.800.000.000 ₫').waitFor();
+    await page.getByTestId('boq-total').filter({ hasText: '1.820.000.000 ₫' }).waitFor();
+    await page.getByTestId('boq-cat-total-NETWORK_IT.01').filter({ hasText: '1.820.000.000 ₫' }).waitFor();
+  });
+
+  await step('BOQ: dán nhiều dòng từ Excel', async () => {
+    await page.getByRole('button', { name: 'Dán từ Excel' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Dữ liệu dán').fill('Tên\tĐVT\tKL\tĐơn giá\nCáp Cat6 UTP\tm\t3.500\t8.500\nNhân công kéo cáp\tm\t3.500\t');
+    await dlg.getByLabel('Nguồn giá dán').fill('Bảng giá nội bộ 11/2026');
+    await dlg.getByRole('button', { name: 'Thêm 2 dòng' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    await page.getByTestId('boq-row-BOQ-0003').getByText('29.750.000 ₫').waitFor();
+    await page.getByTestId('boq-row-BOQ-0004').getByText('Chưa có').waitFor();
+  });
+
+  await step('BOQ: tạo dòng từ dữ liệu import Excel đã xác nhận', async () => {
+    await page.getByRole('button', { name: 'Tạo từ import Excel' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Bộ môn import').selectOption({ label: 'Hệ thống M&E và ELV' });
+    await dlg.getByRole('button', { name: 'Tạo dòng BOQ' }).click();
+    await dlg.getByText(/Đã tạo \d+ dòng/).waitFor();
+    await dlg.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+    await page.getByRole('cell', { name: 'Hệ thống M&E và ELV' }).waitFor();
+  });
+
+  await step('BOQ: truy vết nguồn dòng import (file, sheet, số dòng)', async () => {
+    const loa = page.locator('tr[data-testid^="boq-row-"]', { hasText: 'Loa hộp 40W' }).first();
+    await loa.getByRole('button', { name: /Truy vết/ }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByText('Import Excel', { exact: true }).waitFor();
+    await dlg.getByText(/Dòng 5/).waitFor();
+    await page.screenshot({ path: join(shots, '12-boq-truy-vet.png'), fullPage: true });
+    await dlg.getByRole('button', { name: 'Đóng' }).click();
+  });
+
+  await step('BOQ: duyệt & khóa dòng – không sửa được ô đã khóa', async () => {
+    await page.getByLabel('Chọn BOQ-0001').check();
+    await page.getByRole('button', { name: /Duyệt & khóa \(1\)/ }).click();
+    await page.getByText('Đã duyệt và khóa 1 dòng.').waitFor();
+    const row = page.getByTestId('boq-row-BOQ-0001');
+    await row.getByLabel('Đã duyệt').waitFor();
+    await row.locator('td[data-field="quantity"]').click();
+    if (await page.getByLabel('Sửa quantity').count()) throw new Error('Ô đã khóa vẫn mở để sửa');
+  });
+
+  await step('BOQ: lưu phiên bản và xem lại', async () => {
+    await page.getByRole('button', { name: /^Phiên bản/ }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Ghi chú phiên bản').fill('Bản kiểm thử');
+    await dlg.getByRole('button', { name: 'Lưu phiên bản' }).click();
+    await dlg.getByRole('cell', { name: 'R1', exact: true }).waitFor();
+    await dlg.getByRole('button', { name: 'Xem' }).click();
+    await dlg.getByText('Nội dung phiên bản R1').waitFor();
+    await dlg.getByRole('cell', { name: 'Sàn nâng kỹ thuật' }).waitFor();
+    await dlg.getByRole('button', { name: 'Đóng' }).click();
+    await page.screenshot({ path: join(shots, '11-boq.png'), fullPage: true });
+    await page.goto(`${BASE}/boq`);
+    await page.getByRole('link', { name: new RegExp(projectName.replace(/[[\]]/g, '\\$&')) }).waitFor();
+  });
+
   await step('Module chưa triển khai hiển thị thông báo trung thực', async () => {
-    await page.goto(`${BASE}/modules/boq`);
+    await page.goto(`${BASE}/modules/estimate`);
     await page.getByText('Module này chưa được triển khai.').waitFor();
   });
 

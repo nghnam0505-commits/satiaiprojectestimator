@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0] – 29/11/2026 – Sprint 3: Bóc tách BOQ
+- DB: `disciplines`, `boq_sheets`, `boq_categories`, `boq_items`, `boq_item_sources`, `boq_approvals`, `boq_revisions` (migration `sprint3_boq`). Trigger PostgreSQL: phiên bản BOQ chỉ ghi thêm. Seed 6 bộ môn nền.
+- Engine: `evaluateQuantity` (6 công thức, hệ số phải xác nhận), `boqLineCost`, `summarizeBoq` (tổng nhóm/bộ môn/BOQ + đếm dòng thiếu dữ liệu).
+- API: `/disciplines`, `/boq`, `/projects/:id/boq` (nhóm, dòng, sửa nhanh có chống ghi đè, xóa mềm, dán nhiều dòng, cập nhật giá thư viện, duyệt/khóa, mở khóa có lý do, lịch sử, phiên bản, tạo từ import Excel).
+- Giao diện: danh sách BOQ, bảng BOQ kiểu Excel (nhóm theo bộ môn, tổng tự động, sửa tại ô Enter/Tab/Esc, dán từ Excel, sao chép, lọc, sắp xếp, thu gọn nhóm), form dòng với công thức + chọn vật tư thư viện, truy vết nguồn, phiên bản. Nút “Bóc tách BOQ” trên trang dự án.
+- Kiểm thử: 79 unit, 69 integration (gồm file mẫu SatiGroup thật), 12 Python, 30 bước UI. Thứ tự chạy e2e cố định theo sprint.
+
 ## [0.2.0] – 29/11/2026 – Sprint 2: Material Database & Import SatiGroup Estimate
 - DB: `units`, `unit_conversions`, `material_categories`, `material_brands`, `materials`, `suppliers`, `material_suppliers`, `supplier_quotes`, `material_price_history`, `import_batches`, `import_rows` (migration `sprint2_materials_suppliers_import`). Trigger PostgreSQL: lịch sử giá chỉ ghi thêm; báo giá chỉ được hủy, không sửa/xóa.
 - Engine: `landedCost` – giá vốn theo 5 cơ sở (chưa VAT, đã VAT, giao công trình, nhập kho, kèm vận chuyển), chặn cộng trùng vận chuyển.
