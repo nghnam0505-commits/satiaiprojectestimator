@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.excel_inspector import inspect_workbook, norm
+from app.excel_rows import read_rows
 from app.main import app
 
 FIXTURE = Path(__file__).parent / "fixtures" / "boq_sample.xlsx"
@@ -107,3 +108,50 @@ def test_file_mau_satigroup():
     cols4 = {c["column"]: c for c in s4["columns"]}
     assert cols4["F"]["price_type"] == "selling"
     assert cols4["J"]["price_type"] == "awarded_bid"
+
+
+# ---------- /excel/rows (Sprint 2) ----------
+
+
+def test_read_rows_tra_gia_tri_cong_thuc_va_loi():
+    out = read_rows(FIXTURE.read_bytes(), "Bao gia", 4, 7)
+    assert out["startRow"] == 4 and out["endRow"] == 7
+    rows = {r["row"]: r["cells"] for r in out["rows"]}
+    assert rows[4]["E"] == {"f": None, "v": "3850", "t": "n"}
+    assert rows[4]["B"]["t"] == "s"
+    # Công thức chưa có giá trị tính sẵn → đánh dấu noCache
+    assert rows[4]["H"]["f"] == "=10000*1.08" and rows[4]["H"].get("noCache") is True
+    # #REF! → kiểu lỗi
+    assert rows[7]["F"]["t"] == "e" and rows[7]["F"]["err"] == "#REF!"
+    # Dòng mô tả tiếp nối chỉ có cột B
+    assert set(rows[5]) == {"B"}
+
+
+def test_read_rows_loc_cot_va_kiem_tra_tham_so():
+    out = read_rows(FIXTURE.read_bytes(), "Bao gia", 4, 4, ["A", "E"])
+    assert set(out["rows"][0]["cells"]) == {"A", "E"}
+    with pytest.raises(ValueError, match="Không có sheet"):
+        read_rows(FIXTURE.read_bytes(), "Khong co", 1)
+    with pytest.raises(ValueError, match="kết thúc"):
+        read_rows(FIXTURE.read_bytes(), "Bao gia", 5, 4)
+
+
+def test_api_rows():
+    r = client.post(
+        "/excel/rows",
+        files={"file": ("boq_sample.xlsx", FIXTURE.read_bytes())},
+        data={"sheet": "Bao gia", "start_row": "4", "end_row": "6", "columns": "a,b,e"},
+    )
+    assert r.status_code == 200, r.text
+    assert len(r.json()["rows"]) == 3
+    r = client.post("/excel/rows", files={"file": ("boq_sample.xlsx", FIXTURE.read_bytes())}, data={"sheet": "X", "start_row": "1"})
+    assert r.status_code == 400
+
+
+@pytest.mark.skipif(not SAMPLE or not Path(SAMPLE).exists(), reason="Đặt SATI_SAMPLE_XLSX để kiểm thử với file mẫu SatiGroup")
+def test_read_rows_file_mau():
+    out = read_rows(Path(SAMPLE).read_bytes(), "21.10", 4)
+    cells = [c for r in out["rows"] for c in r["cells"].values()]
+    assert any(c["t"] == "e" for c in cells), "File mẫu có ô lỗi #REF!"
+    # Giá nhập dạng công thức =giá*1.08 có giá trị tính sẵn (file đã lưu bằng Excel)
+    assert any(c["f"] and "*1.08" in c["f"] and c["t"] == "n" for c in cells)

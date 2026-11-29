@@ -3,6 +3,7 @@
 Phiên bản: Sprint 1. Các module có nhãn **S2…S8** trên thanh bên chưa được triển khai; khi bấm vào sẽ thấy thông báo phạm vi dự kiến.
 
 ## 1. Tổng quan (Dashboard)
+- Cảnh báo **Vật tư chưa có giá** đếm vật tư đang dùng chưa có báo giá hợp lệ (bấm để xem danh sách).
 - Hiển thị: tổng số dự án, đang thực hiện, đang lập dự toán, chờ duyệt, đã gửi báo giá, phân bổ theo trạng thái, tổng ngân sách dự kiến, dự án cập nhật gần đây.
 - Bộ lọc: trạng thái, khách hàng, nhóm dự án, người phụ trách, khoảng thời gian (theo ngày tạo dự án).
 - Các ô **Tổng giá trị dự toán, Tổng giá vốn, Lợi nhuận, Biên lợi nhuận** và cảnh báo hiện là "—" vì chưa có dữ liệu dự toán (từ Sprint 3–4). Hệ thống không hiển thị số giả.
@@ -47,5 +48,29 @@ Biểu tượng **kính lúp trên trang giấy** (chỉ với file .xlsx): hệ
 - Ô lỗi công thức (#REF!, #DIV/0!) – các ô này sẽ bị chặn khi import.
 Đây là bước chuẩn bị; chức năng **Import SatiGroup Estimate** (mapping và nhập dữ liệu) có ở Sprint 2.
 
-## 5. Cài đặt hệ thống
+## 5. Thư viện vật tư
+- Menu **Thư viện vật tư** → **+ Thêm vật tư**. Mã để trống sẽ tự sinh `VT-00001`. Nếu tên trùng vật tư có sẵn, hệ thống cảnh báo; bấm **Vẫn tạo vật tư mới** nếu thật sự khác.
+- Lọc theo nhóm, bộ môn, tình trạng giá (Chưa có giá / Có giá / Báo giá hết hạn). Tìm kiếm không cần gõ dấu.
+- Đã có báo giá thì không đổi được đơn vị tính (tránh sai lịch sử giá).
+
+## 6. Nhà cung cấp và báo giá
+- Menu **Nhà cung cấp** → **+ Thêm nhà cung cấp** (mã NCC-0001 tự sinh; MST không được trùng).
+- Ở trang chi tiết vật tư bấm **+ Báo giá NCC**: chọn NCC, ngày, đơn giá, đánh dấu "đã gồm VAT" và nhập thuế suất theo hóa đơn, chiết khấu, vận chuyển, **cơ sở tính giá vốn**. Khung bên phải hiển thị cách tính giá vốn trước khi lưu.
+- Báo giá đã lưu không sửa được; nếu sai hãy **hủy** (nhập lý do) và tạo báo giá mới. Lịch sử giá luôn được giữ.
+- **So sánh nhà cung cấp** xếp các NCC theo giá vốn kèm thương hiệu, model, giao hàng, thanh toán, bảo hành. Hệ thống không tự đặt hàng.
+- **+ Giá tham khảo**: ghi giá thị trường / giá đã thầu / giá bán – chỉ để tham khảo, không phải giá vốn.
+
+## 7. Quản lý giá vốn
+Menu **Quản lý giá vốn**: giải thích 5 cơ sở giá vốn và danh sách giá vốn mới nhất của từng vật tư, lọc vật tư chưa có giá / hết hạn.
+
+## 8. Import bảng dự toán SatiGroup (Excel)
+1. Tải file `.xlsx` vào mục **Hồ sơ và bản vẽ** của dự án, bấm **Import** trên dòng file.
+2. Chọn **sheet** (mỗi sheet có thể khác cấu trúc), kiểm tra dòng tiêu đề, dòng dữ liệu đầu/cuối.
+3. Kiểm tra **vai trò từng cột**: hệ thống gợi ý theo tiêu đề và nhóm giá (GIÁ NHẬP, GIÁ BÁN, Giá thị trường, Giá đã thầu). Cột giá chưa rõ loại (vd. "GIÁ GỐC" hoặc không có nhóm) phải tự chọn. Giá thị trường / đã thầu chỉ là tham khảo.
+4. Bấm **Xem trước & kiểm tra lỗi**: xem dòng lỗi (#REF!…), cảnh báo, dòng nhóm, dòng mô tả đã gộp, vật tư trùng trong thư viện. Chọn xử lý từng dòng: Tạo mới / Liên kết / Bỏ qua.
+5. Chọn tùy chọn ghi giá: NCC, ngày áp dụng, giá trong file đã gồm VAT chưa (file mẫu SatiGroup thường là `giá × 1.08` = đã gồm VAT 8%), cơ sở giá vốn, nhóm vật tư cho vật tư mới.
+6. Bấm **Xác nhận import…** → xem tóm tắt → **Xác nhận**. Trước bước này chưa có gì được ghi vào thư viện. Có thể **Hủy phiên import**.
+7. Lịch sử import nằm ở cuối trang dự án.
+
+## 9. Cài đặt hệ thống
 Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu.

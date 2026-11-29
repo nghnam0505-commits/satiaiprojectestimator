@@ -1,5 +1,5 @@
 /**
- * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1.
+ * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 + Sprint 2.
  * Yêu cầu: API (4000), Web (3000) đang chạy, có Chrome/Chromium.
  * Chạy: CHROME_PATH=/usr/bin/google-chrome node e2e/smoke.mjs [thư-mục-ảnh]
  * Lưu ý: test TẠO dữ liệu thật trong database đang kết nối (tên có tiền tố "[KIỂM THỬ]").
@@ -106,6 +106,33 @@ try {
     await page.getByRole('button', { name: 'Đóng' }).click();
   });
 
+  await step('Import Excel: mapping cột → xem trước, phát hiện #REF!', async () => {
+    const xlsx = readFileSync(new URL('../../../services/document-processor/tests/fixtures/import_sample.xlsx', import.meta.url));
+    await page.locator('select').first().selectOption('BOQ');
+    await page.locator('input[type="file"]').first().setInputFiles({ name: `Mẫu import ${stamp}.xlsx`, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: xlsx });
+    await page.getByText(`Đã tải lên “Mẫu import ${stamp}.xlsx”.`).waitFor();
+    await page.getByRole('row', { name: new RegExp(`Mẫu import ${stamp}`) }).getByRole('link', { name: 'Import' }).click();
+    await page.getByText('Mapping cột – sheet “Bao gia”').waitFor();
+    await page.getByLabel('Vai trò cột J').selectOption('note');
+    await page.screenshot({ path: join(shots, '06-import-mapping.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Xem trước & kiểm tra lỗi' }).click();
+    await page.getByRole('heading', { name: 'Xem trước import' }).waitFor();
+    await page.getByText(/#REF!/).first().waitFor();
+    await page.getByText('Loa hộp 40W MẪU-540').first().waitFor();
+    await page.screenshot({ path: join(shots, '07-import-xem-truoc.png'), fullPage: true });
+  });
+
+  await step('Import Excel: xác nhận (giá nhập đã gồm VAT 8%)', async () => {
+    await page.getByText('Giá nhập trong file đã gồm VAT').click();
+    await page.getByPlaceholder('vd. 8').fill('8');
+    await page.getByRole('button', { name: 'Xác nhận import…' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận' }).click();
+    await page.getByText('Kết quả:').waitFor();
+    await page.screenshot({ path: join(shots, '08-import-ket-qua.png'), fullPage: true });
+    await page.getByRole('button', { name: '← Dự án' }).click();
+    await page.getByText('Lịch sử import Excel').waitFor();
+  });
+
   await step('Đổi trạng thái sang "Đã nhập thông tin"', async () => {
     await page.getByRole('button', { name: 'Đổi trạng thái' }).click();
     const dlg = page.getByRole('dialog');
@@ -127,6 +154,53 @@ try {
     await page.reload();
     await page.getByLabel('Tìm kiếm').fill(stamp);
     await page.getByRole('link', { name: projectName }).waitFor();
+  });
+
+  const supplierName = `[KIỂM THỬ] NCC Thiết bị ${stamp}`;
+  await step('Tạo nhà cung cấp', async () => {
+    await page.goto(`${BASE}/suppliers`);
+    await page.getByRole('button', { name: '+ Thêm nhà cung cấp' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByRole('textbox').first().fill(supplierName);
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await page.getByRole('heading', { name: supplierName }).waitFor();
+  });
+
+  const materialName = `[KIỂM THỬ] Switch PoE 24 cổng ${stamp}`;
+  await step('Tạo vật tư trong thư viện', async () => {
+    await page.getByRole('link', { name: 'Thư viện vật tư' }).click();
+    await page.getByRole('button', { name: '+ Thêm vật tư' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByRole('textbox').first().fill(materialName);
+    await dlg.locator('select').first().selectOption({ label: 'Cái' });
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await page.getByRole('heading', { name: materialName }).waitFor();
+    await page.getByText('Chưa có giá').waitFor();
+  });
+
+  await step('Nhập báo giá NCC: xem giá vốn tính trước khi lưu', async () => {
+    await page.getByRole('button', { name: '+ Báo giá NCC' }).click();
+    const dlg = page.getByRole('dialog');
+    const sel = dlg.locator('select').first();
+    await sel.selectOption(await sel.locator('option', { hasText: supplierName }).getAttribute('value'));
+    await dlg.getByLabel('Đơn giá NCC báo').fill('10.800.000');
+    await dlg.getByText('Giá NCC báo đã gồm VAT').click();
+    await dlg.getByLabel('Thuế suất VAT').fill('8');
+    await dlg.getByTestId('unit-cost').filter({ hasText: '10.000.000 ₫' }).waitFor();
+    await page.screenshot({ path: join(shots, '09-bao-gia-ncc.png'), fullPage: true });
+    await dlg.getByRole('button', { name: 'Lưu báo giá' }).click();
+    await page.getByRole('link', { name: supplierName }).waitFor();
+    await page.getByText('Có giá', { exact: true }).waitFor();
+    await page.screenshot({ path: join(shots, '10-chi-tiet-vat-tu.png'), fullPage: true });
+  });
+
+  await step('Trang Quản lý giá vốn và cảnh báo vật tư chưa có giá', async () => {
+    await page.goto(`${BASE}/cost`);
+    await page.getByText('Phương pháp tính giá vốn').waitFor();
+    await page.getByPlaceholder('Tìm vật tư...').fill(stamp);
+    await page.getByRole('link', { name: materialName }).waitFor();
+    await page.goto(BASE);
+    await page.getByText(/Vật tư chưa có giá: \d+/).waitFor();
   });
 
   await step('Module chưa triển khai hiển thị thông báo trung thực', async () => {

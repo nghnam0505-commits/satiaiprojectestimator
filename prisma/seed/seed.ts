@@ -76,6 +76,21 @@ async function main() {
     update: {},
     create: { key: 'currency', value: { code: 'VND', moneyDecimals: 0, rounding: 'ROUND_HALF_UP' } },
   });
+  // Đơn vị tính thông dụng (dữ liệu danh mục, không phải giá). Mã = tên chuẩn hóa không dấu.
+  const UNITS = ['Cái', 'Bộ', 'Chiếc', 'Mét', 'm2', 'm3', 'Kg', 'Tấn', 'Cuộn', 'Thùng', 'Hộp', 'Gói', 'Lô', 'Hệ thống', 'Công', 'Ngày công', 'Tháng', 'Điểm', 'Lít', 'Tấm', 'Cây', 'Sợi', 'Phòng', 'Trọn gói'];
+  for (const name of UNITS) {
+    const code = normalizeCode(name);
+    await prisma.unit.upsert({ where: { code }, update: {}, create: { code, name } });
+  }
+  // Nhóm vật tư cấp 1 theo bộ môn (Phần 2.1) – người dùng thêm nhóm con trong ứng dụng.
+  const CATEGORIES = [
+    ['NT', 'Xây dựng và nội thất', 'INTERIOR'], ['DIEN', 'Hệ thống điện', 'ELECTRICAL'],
+    ['MANG', 'Hạ tầng mạng và CNTT', 'NETWORK_IT'], ['ELV', 'Hệ thống M&E và ELV', 'MEP_ELV'],
+    ['TB', 'Cung cấp thiết bị', 'EQUIPMENT'], ['NC', 'Nhân công', 'LABOR'],
+  ];
+  for (const [code, name, disciplineCode] of CATEGORIES) {
+    await prisma.materialCategory.upsert({ where: { code }, update: {}, create: { code, name, disciplineCode } });
+  }
   console.log(`Seed hoàn tất: ${ROLES.length} vai trò, ${PERMISSIONS.length} quyền, người dùng ${email}`);
 }
 
@@ -85,3 +100,7 @@ main()
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());
+
+function normalizeCode(s: string) {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, '_');
+}
