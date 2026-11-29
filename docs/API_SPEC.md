@@ -1,4 +1,4 @@
-# Đặc tả REST API (Sprint 1–2)
+# Đặc tả REST API (Sprint 1–3)
 
 Base URL: `http://localhost:4000/api` · JSON UTF-8 · Tiền và số thập phân trả về dạng **chuỗi** · Ngày `YYYY-MM-DD`
 
@@ -76,6 +76,24 @@ Mã lỗi: 400 dữ liệu sai / xác nhận thiếu, 404 không tìm thấy, 40
 - `POST /imports/:id/cancel`
 
 Vai trò cột: `ignore, line_no, material_code, description, origin, brand, model, unit, quantity, selling_unit_price, selling_amount, purchase_unit_price, purchase_amount, market_unit_price, awarded_unit_price, note`.
+
+## BOQ (Sprint 3)
+| Method | Path | Mô tả |
+|---|---|---|
+| GET / POST | `/disciplines` | Danh sách bộ môn / thêm `{code, name}` (409 trùng mã) |
+| GET | `/boq` | Danh sách bảng BOQ (dự án, số dòng, tổng giá vốn, phiên bản) |
+| GET | `/projects/:projectId/boq` | Bảng BOQ: nhóm, dòng (kèm nguồn, vật tư), phiên bản, `summary {total, byDiscipline, byCategory}` (mỗi nhóm `{total, lines, incompleteLines}`), `hasUnsavedChanges`. 404 nếu dự án chưa có BOQ |
+| POST | `/projects/:projectId/boq` | Tạo bảng BOQ `{name?}` (409 nếu đã có) |
+| POST / PUT / DELETE | `…/boq/categories[/:id]` | Thêm `{disciplineId, name}` / đổi tên `{name}` / xóa mềm (409 nếu còn dòng) |
+| POST / PUT | `…/boq/items[/:id]` | Thêm / sửa đầy đủ: `categoryId, itemType, materialId?, name, description, brand, model, origin, unitName, formulaType (MANUAL\|L_W\|L_W_H\|QTY_X_POSITIONS\|POINTS_X_NORM\|DRAWING), formulaParams {length, width, …}, factor?, factorConfirmed, drawingRef (bắt buộc khi DRAWING), costSource (NONE\|LIBRARY_QUOTE\|MANUAL), unitCost?, costNote? (bắt buộc khi MANUAL), note`. 400 khi hệ số ≠ 1 chưa xác nhận, thiếu/âm thông số, khác ĐVT với vật tư khi lấy giá thư viện, vật tư chưa có báo giá hiệu lực. 409 nếu dòng đã duyệt |
+| PATCH | `…/boq/items/:id` | Sửa nhanh 1 ô: `{expectedUpdatedAt*, name?, unitName?, quantity? ('' = xóa), unitCost? ('' = xóa), costNote?, note?, itemType?}`. 409 nếu dòng đã duyệt hoặc đã bị sửa ở nơi khác. Sửa KL → công thức chuyển “nhập tay” |
+| POST | `…/boq/items/delete` | `{itemIds}` – xóa mềm (409 nếu có dòng đã duyệt) |
+| GET | `…/boq/items/:id/history` | Nguồn, lịch sử duyệt/mở khóa, nhật ký thay đổi |
+| POST | `…/boq/paste` | Dán nhiều dòng `{categoryId, itemType, costNote? (bắt buộc nếu có giá), rows: [{name, unitName, quantity, unitCost, brand, model, origin, note}] ≤ 500}` |
+| POST | `…/boq/refresh-costs` | Cập nhật giá vốn từ báo giá mới nhất cho dòng chưa duyệt lấy giá thư viện → `{checked, changed, missing}` |
+| POST | `…/boq/approve` / `…/boq/unlock` | `{itemIds, note?}` / `{itemIds, reason*}`. Không duyệt dòng chưa có KL |
+| POST / GET | `…/boq/revisions` / `…/boq/revisions/:no` | Lưu phiên bản `{note?}` (409 nếu BOQ vừa thay đổi) / xem snapshot |
+| POST | `…/boq/from-import` | `{importBatchId, disciplineId, itemType}` – chỉ phiên đã xác nhận của cùng dự án; 409 nếu đã chuyển → `{created, withCost, categories}` |
 
 ## Document processor (nội bộ, cổng 8001)
 - `POST /excel/rows` (multipart: file, sheet, start_row, end_row?, columns?) – trả `{rows: [{row, cells: {A: {v, t: n|s|b|d|e, f, err?, noCache?}}}]}`

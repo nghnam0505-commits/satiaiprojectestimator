@@ -55,3 +55,23 @@ Thứ tự tính (Decimal, giữ 4 chữ số lẻ cho đơn giá):
 Ví dụ (đã kiểm thử): giá 10.800.000 đã gồm VAT 8%, vận chuyển 200.000, cơ sở "kèm vận chuyển" → chưa VAT 10.000.000 → giá vốn **10.200.000**. Giá 9.500.000, CK 5% → **9.025.000**.
 
 **Không phải giá vốn**: giá thị trường, giá đã thầu, giá bán trong file cũ chỉ lưu ở lịch sử giá với loại `*_REFERENCE`, không bao giờ dùng làm giá vốn.
+
+## Khối lượng và thành tiền BOQ (Sprint 3)
+
+`packages/calculation-engine/src/boq.ts`:
+
+| Công thức | Thông số | Khối lượng |
+|---|---|---|
+| Nhập thủ công | quantity | quantity |
+| Dài × Rộng | length, width | L × W |
+| Dài × Rộng × Cao | length, width, height | L × W × H |
+| Số lượng × Số vị trí | quantityPerPosition, positions | q × n |
+| Số điểm × Định mức | points, normPerPoint | điểm × định mức |
+| Theo bản vẽ | quantity (+ tham chiếu bản vẽ bắt buộc) | quantity |
+
+- Hệ số hao hụt/dự phòng: tùy chọn, **không có giá trị mặc định**; hệ số ≠ 1 chỉ được áp khi `factorConfirmed = true`, nếu không → lỗi. Hệ số ≤ 0 → lỗi. Thông số thiếu hoặc âm → lỗi.
+- Khối lượng làm tròn 4 chữ số thập phân (ROUND_HALF_UP). Lưu diễn giải, vd. `100 × 35 × 1.1 = 3850`.
+- Thành tiền giá vốn = khối lượng × đơn giá vốn, làm tròn **đến đồng**. Thiếu khối lượng hoặc đơn giá → thành tiền **trống** (không phải 0).
+- Tổng nhóm / bộ môn / BOQ = tổng các dòng có thành tiền; số dòng thiếu dữ liệu được đếm riêng (`incompleteLines`) để người dùng biết tổng chưa đầy đủ.
+- Đơn giá vốn “theo thư viện” = `unit_cost` của báo giá NCC còn hiệu lực mới nhất (đã quy đổi theo cơ sở giá vốn ở trên). Không bao giờ dùng giá thị trường, giá đã thầu, giá bán làm giá vốn.
+

@@ -3,7 +3,7 @@
 Hệ thống AI hỗ trợ thiết kế, bóc tách khối lượng và lập dự toán thi công – **Công ty Cổ phần SatiGroup**.
 Phase 1 · Local PC · Tiếng Việt · VND · Local-first, Cloud-ready.
 
-> Trạng thái: **Sprint 0 + 1 + 2 hoàn thành** (quản lý dự án, khách hàng, hồ sơ/bản vẽ, dashboard, thư viện vật tư, nhà cung cấp, giá vốn & lịch sử giá, import bảng dự toán SatiGroup từ Excel). Xem [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+> Trạng thái: **Sprint 0 + 1 + 2 + 3 hoàn thành** (quản lý dự án, khách hàng, hồ sơ/bản vẽ, dashboard, thư viện vật tư, nhà cung cấp, giá vốn & lịch sử giá, import bảng dự toán SatiGroup từ Excel, bóc tách BOQ kiểu Excel có công thức khối lượng, duyệt/khóa và phiên bản). Xem [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## Chạy nhanh (Docker Desktop)
 
@@ -32,7 +32,7 @@ pnpm --filter @sati/web test:ui   # kiểm thử thao tác trên Chrome (cần A
 | `apps/api` | NestJS REST API (Prisma, PostgreSQL) |
 | `apps/web` | Next.js 15 + Tailwind (giao diện tiếng Việt) |
 | `services/document-processor` | Python FastAPI – xử lý Excel (PDF/CAD ở sprint sau) |
-| `packages/calculation-engine` | Engine tài chính Decimal: Margin, VAT, chiết khấu, dự phòng |
+| `packages/calculation-engine` | Engine tính Decimal: Margin, VAT, chiết khấu, dự phòng, giá vốn, khối lượng BOQ |
 | `packages/shared-types` | Trạng thái, nhãn tiếng Việt, schema Zod dùng chung |
 | `prisma` | Schema, migration, seed dữ liệu nền |
 | `storage` | File dự án, export, backup (không commit) |

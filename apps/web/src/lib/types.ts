@@ -103,3 +103,40 @@ export interface ImportBatch {
   dataStartRow: number; dataEndRow: number | null; columnMapping: Record<string, string>; status: 'DRAFT' | 'CONFIRMED' | 'CANCELLED';
   summary: ImportSummary; createdAt: string; confirmedAt: string | null; rows?: ImportRow[];
 }
+
+// ───────── Sprint 3: BOQ ─────────
+export interface Discipline { id: string; code: string; name: string; sortOrder: number; isActive: boolean }
+export type BoqItemType = 'MATERIAL' | 'EQUIPMENT' | 'LABOR' | 'CONSUMABLE' | 'SERVICE' | 'WORK_PACKAGE';
+export type BoqFormulaType = 'MANUAL' | 'L_W' | 'L_W_H' | 'QTY_X_POSITIONS' | 'POINTS_X_NORM' | 'DRAWING';
+export type BoqCostSource = 'NONE' | 'LIBRARY_QUOTE' | 'MANUAL';
+export interface BoqCategory { id: string; sheetId: string; disciplineId: string; code: string; name: string; sortOrder: number; discipline: Discipline }
+export interface BoqItemSource {
+  id: string; sourceType: 'MANUAL' | 'EXCEL_IMPORT' | 'DRAWING' | 'AI_SUGGESTION'; documentId: string | null; documentVersionNo: number | null;
+  fileName: string | null; sheetOrPage: string | null; layer: string | null; reference: string | null; importRowId: string | null;
+  method: string | null; confidence: string | null; verificationStatus: string; note: string | null; createdAt: string;
+}
+export interface BoqItem {
+  id: string; sheetId: string; categoryId: string; code: string; itemType: BoqItemType; materialId: string | null;
+  name: string; description: string | null; brand: string | null; model: string | null; origin: string | null; unitName: string | null;
+  quantity: string | null; formulaType: BoqFormulaType; formulaParams: Record<string, string>; factor: string | null; factorConfirmed: boolean;
+  formulaText: string | null; unitCost: string | null; costAmount: string | null; costSource: BoqCostSource; supplierQuoteId: string | null;
+  costNote: string | null; sourceType: BoqItemSource['sourceType']; note: string | null; status: 'DRAFT' | 'APPROVED';
+  approvedAt: string | null; sortOrder: number; createdAt: string; updatedAt: string;
+  sources: BoqItemSource[]; material: { id: string; code: string; name: string; unit: { name: string } } | null;
+}
+export interface BoqGroupTotal { total: string; lines: number; incompleteLines: number }
+export interface BoqRevisionInfo { id: string; revisionNo: number; note: string | null; totalCost: string; itemCount: number; createdAt: string }
+export interface BoqSheet {
+  id: string; projectId: string; name: string; status: 'DRAFT' | 'IN_REVIEW' | 'APPROVED'; currentRevisionNo: number; version: number;
+  updatedAt: string; project: { id: string; code: string; name: string; status: string };
+  categories: BoqCategory[]; items: BoqItem[]; revisions: BoqRevisionInfo[];
+  summary: { total: BoqGroupTotal; byDiscipline: Record<string, BoqGroupTotal>; byCategory: Record<string, BoqGroupTotal> };
+  hasUnsavedChanges: boolean;
+}
+export interface BoqSheetListItem {
+  id: string; projectId: string; name: string; status: BoqSheet['status']; currentRevisionNo: number; updatedAt: string; totalCost: string;
+  project: { id: string; code: string; name: string; status: string }; _count: { items: number };
+}
+export interface BoqRevision extends BoqRevisionInfo {
+  snapshot: { categories: { id: string; code: string; name: string; discipline: { code: string; name: string } }[]; items: BoqItem[]; summary: BoqSheet['summary'] };
+}

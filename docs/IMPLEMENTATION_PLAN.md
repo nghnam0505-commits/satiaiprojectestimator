@@ -33,9 +33,9 @@ S8 Hoàn thiện: backup/restore, đăng nhập & phân quyền, đóng gói cà
 |---|---|---|---|
 | **S0** | Khảo sát môi trường, monorepo, Docker Compose, Prisma + PostgreSQL, tài liệu kiến trúc, engine tính toán nền | Skeleton, README, Compose, DB connection | **Hoàn thành** |
 | **S1** | Dashboard, CRUD dự án (mã tự sinh, tìm kiếm, lọc, phân trang), khách hàng + người liên hệ, quản lý tài liệu (phiên bản, checksum, tải xuống, xóa mềm), trạng thái dự án + lịch sử, audit log; phân tích cấu trúc Excel (chuẩn bị S2) | CRUD dự án, dữ liệu thật, upload file | **Hoàn thành** |
-| S2 | Danh mục vật tư, đơn vị, nhà cung cấp, báo giá NCC, lịch sử giá (chỉ thêm), **IMPORT SATIGROUP ESTIMATE**: chọn sheet, dòng tiêu đề, mapping cột, preview, kiểm tra lỗi, phát hiện trùng mã, xác nhận | Material DB, Import Excel | Tiếp theo |
-| S3 | BOQ: cây bộ môn/nhóm/hạng mục, bảng dạng Excel (sửa nhanh, copy/paste, khóa dòng duyệt), công thức khối lượng, giá vốn từ thư viện, revision, nguồn gốc | BOQ + test tính toán | |
-| S4 | Chi phí trực tiếp/gián tiếp/dự phòng theo dự án, Margin tổng/bộ môn/nhóm/dòng, chiết khấu, VAT cấu hình, cảnh báo margin, báo cáo lợi nhuận | Dự toán nội bộ | |
+| S2 | Danh mục vật tư, đơn vị, nhà cung cấp, báo giá NCC, lịch sử giá (chỉ thêm), **IMPORT SATIGROUP ESTIMATE**: chọn sheet, dòng tiêu đề, mapping cột, preview, kiểm tra lỗi, phát hiện trùng mã, xác nhận | Material DB, Import Excel | **Hoàn thành** (PR #1) |
+| S3 | BOQ: cây bộ môn/nhóm/hạng mục, bảng dạng Excel (sửa nhanh, copy/paste, khóa dòng duyệt), công thức khối lượng, giá vốn từ thư viện, revision, nguồn gốc | BOQ + test tính toán | **Hoàn thành** (thư viện định mức 5.4 chuyển sang S4; xuất Excel ở S5) |
+| S4 | Chi phí trực tiếp/gián tiếp/dự phòng theo dự án, Margin tổng/bộ môn/nhóm/dòng, chiết khấu, VAT cấu hình, cảnh báo margin, báo cáo lợi nhuận | Dự toán nội bộ | Tiếp theo |
 | S5 | Xuất XLSX/DOCX/PDF, template SatiGroup (bảng hiện tại + phần giá thành/lợi nhuận), báo giá khách hàng (không giá vốn), cấu hình logo/công ty | Bộ hồ sơ đầu ra | |
 | S6 | AI Provider Manager (Gemini, Groq, Ollama, OpenAI), API Key mã hóa, chọn model + dự phòng, AI chat theo dự án, phân tích văn bản/PDF/ảnh, đề xuất BOQ ở trạng thái chờ duyệt, theo dõi token | AI chạy với provider thật | |
 | S7 | DXF parser (ezdxf), chuyển DWG (ODA), layer/block/dimension, bản đồ tham chiếu khối lượng | Báo cáo khả năng & giới hạn CAD | |

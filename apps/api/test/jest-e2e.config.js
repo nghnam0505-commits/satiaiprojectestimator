@@ -10,4 +10,5 @@ module.exports = {
   testEnvironment: 'node',
   testTimeout: 30000,
   globalSetup: '<rootDir>/test/global-setup.ts',
+  testSequencer: '<rootDir>/test/sequencer.js',
 };

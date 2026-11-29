@@ -91,6 +91,14 @@ async function main() {
   for (const [code, name, disciplineCode] of CATEGORIES) {
     await prisma.materialCategory.upsert({ where: { code }, update: {}, create: { code, name, disciplineCode } });
   }
+  // Bộ môn BOQ (Phần 2.1, 5) – người dùng thêm bộ môn mới trong ứng dụng.
+  const DISCIPLINE_SEED = [
+    ['INTERIOR', 'Xây dựng và nội thất'], ['ELECTRICAL', 'Hệ thống điện'], ['NETWORK_IT', 'Hạ tầng mạng và CNTT'],
+    ['MEP_ELV', 'Hệ thống M&E và ELV'], ['EQUIPMENT', 'Cung cấp thiết bị'], ['OTHER', 'Khác'],
+  ];
+  for (const [i, [code, name]] of DISCIPLINE_SEED.entries()) {
+    await prisma.discipline.upsert({ where: { code }, update: {}, create: { code, name, sortOrder: (i + 1) * 10 } });
+  }
   console.log(`Seed hoàn tất: ${ROLES.length} vai trò, ${PERMISSIONS.length} quyền, người dùng ${email}`);
 }
 
