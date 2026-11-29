@@ -1,4 +1,27 @@
-# Báo cáo kiểm thử – Sprint 0 & Sprint 1
+# Báo cáo kiểm thử – Sprint 0, 1 & 2
+
+## Sprint 2 (29/11/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ** (script tự chạy document-processor tạm thời để kiểm thử luồng import end-to-end).
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck (5 workspace) + Ruff | Đạt, 0 lỗi |
+| Unit – calculation-engine (gồm 10 test landed cost) | **26/26** |
+| Unit – shared-types | **14/14** |
+| Unit – api (gồm 8 test phân tích dòng import) | **17/17** |
+| Unit – web (gồm chuyển % ↔ tỷ lệ) | **6/6** |
+| Integration – API + PostgreSQL thật | **49/49** (20 test mới Sprint 2, gồm import file mẫu SatiGroup thật sheet 21.10) |
+| Document processor (Pytest) | **12/12** (4 test mới cho `/excel/rows`, gồm file mẫu thật) |
+| UI thao tác thực tế (Chrome headless) | **19/19 bước** (6 bước mới: import mapping → xem trước → xác nhận, tạo NCC, tạo vật tư, báo giá có xem giá vốn, trang giá vốn + cảnh báo dashboard) |
+
+Tiêu chí Phần 17.2/17.3 đã kiểm thử: không ghi đè lịch sử giá (3 báo giá → 3 dòng lịch sử; UPDATE/DELETE bị trigger DB chặn); hủy báo giá có lý do, không khôi phục; so sánh NCC sắp xếp theo giá vốn, bỏ báo giá đã hủy; giá thị trường chỉ lưu tham khảo (không tạo báo giá, `unit_cost` rỗng); chặn cộng trùng vận chuyển; tách VAT 8% (10.800.000 → 10.000.000); chiết khấu 5%; import: mapping trùng vai trò/thiếu cột mô tả bị từ chối, #REF! thành lỗi và không ghi tiền, nhóm 1 → 1.1, gộp dòng mô tả, bỏ dòng tổng, cảnh báo thành tiền lệch và ĐVT lạ, chưa ghi thư viện trước khi xác nhận, xác nhận tạo vật tư + báo giá IMPORT (1.350.000 đã gồm VAT 8% → giá vốn 1.250.000) + giá tham khảo, xác nhận lần 2 bị từ chối (409), import lại cùng file tự liên kết vật tư có sẵn, hủy phiên.
+
+Chưa kiểm thử ở Sprint 2: build lại image Docker và chạy Compose với code Sprint 2 (migration chạy tự động khi container API khởi động – cần kiểm tra lại trên máy công ty).
+
+---
+
+# Sprint 0 & Sprint 1
 
 Ngày chạy: 27/11/2026 · Môi trường: Linux x86_64, 4 nhân, 15 GB RAM, Node 22.23, Python 3.13, PostgreSQL 16.15, Docker 29.9, Chrome (headless)
 

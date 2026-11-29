@@ -331,3 +331,305 @@ model AuditLog {
   @@index([createdAt])
   @@map("audit_logs")
 }
+
+// ───────────────────────────── Nhóm vật tư (Sprint 2) ─────────────────────────────
+
+model Unit {
+  id         String   @id @default(uuid()) @db.Uuid
+  /// Mã chuẩn hóa (không dấu, chữ thường), ví dụ "cai", "m2"
+  code       String   @unique @db.VarChar(30)
+  name       String   @db.VarChar(50)
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  materials       Material[]
+  quotes          SupplierQuote[]
+  conversionsFrom UnitConversion[] @relation("conversion_from")
+  conversionsTo   UnitConversion[] @relation("conversion_to")
+
+  @@map("units")
+}
+
+/// 1 [from] = factor [to]. material_id null = quy đổi chung.
+model UnitConversion {
+  id         String   @id @default(uuid()) @db.Uuid
+  fromUnitId String   @map("from_unit_id") @db.Uuid
+  toUnitId   String   @map("to_unit_id") @db.Uuid
+  materialId String?  @map("material_id") @db.Uuid
+  factor     Decimal  @db.Decimal(18, 6)
+  note       String?  @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  fromUnit Unit      @relation("conversion_from", fields: [fromUnitId], references: [id], onDelete: Restrict)
+  toUnit   Unit      @relation("conversion_to", fields: [toUnitId], references: [id], onDelete: Restrict)
+  material Material? @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@unique([fromUnitId, toUnitId, materialId])
+  @@map("unit_conversions")
+}
+
+model MaterialCategory {
+  id             String    @id @default(uuid()) @db.Uuid
+  code           String    @unique @db.VarChar(30)
+  name           String    @db.VarChar(150)
+  parentId       String?   @map("parent_id") @db.Uuid
+  /// Bộ môn: INTERIOR | ELECTRICAL | NETWORK_IT | MEP_ELV | EQUIPMENT | OTHER (mở rộng được)
+  disciplineCode String?   @map("discipline_code") @db.VarChar(30)
+  sortOrder      Int       @default(0) @map("sort_order")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  parent    MaterialCategory?  @relation("category_tree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  MaterialCategory[] @relation("category_tree")
+  materials Material[]
+
+  @@map("material_categories")
+}
+
+model MaterialBrand {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  materials Material[]
+
+  @@map("material_brands")
+}
+
+model Material {
+  id             String    @id @default(uuid()) @db.Uuid
+  /// Mã vật tư, tự sinh VT-00001 nếu không nhập
+  code           String    @unique @db.VarChar(50)
+  name           String    @db.VarChar(500)
+  /// Tên chuẩn hóa (không dấu, chữ thường, gộp khoảng trắng) để phát hiện trùng
+  normalizedName String    @map("normalized_name") @db.VarChar(500)
+  categoryId     String?   @map("category_id") @db.Uuid
+  disciplineCode String?   @map("discipline_code") @db.VarChar(30)
+  brandId        String?   @map("brand_id") @db.Uuid
+  model          String?   @db.VarChar(150)
+  specification  String?
+  origin         String?   @db.VarChar(100)
+  unitId         String    @map("unit_id") @db.Uuid
+  description    String?
+  imagePath      String?   @map("image_path") @db.VarChar(500)
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  category     MaterialCategory?      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand        MaterialBrand?         @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  unit         Unit                   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  suppliers    MaterialSupplier[]
+  quotes       SupplierQuote[]
+  priceHistory MaterialPriceHistory[]
+  conversions  UnitConversion[]
+
+  @@index([normalizedName])
+  @@index([categoryId])
+  @@index([deletedAt])
+  @@map("materials")
+}
+
+model Supplier {
+  id            String    @id @default(uuid()) @db.Uuid
+  code          String    @unique @db.VarChar(30)
+  name          String    @db.VarChar(255)
+  taxCode       String?   @map("tax_code") @db.VarChar(20)
+  address       String?   @db.VarChar(500)
+  phone         String?   @db.VarChar(30)
+  email         String?   @db.VarChar(150)
+  contactName   String?   @map("contact_name") @db.VarChar(150)
+  paymentTerms  String?   @map("payment_terms") @db.VarChar(500)
+  deliveryTerms String?   @map("delivery_terms") @db.VarChar(500)
+  warrantyTerms String?   @map("warranty_terms") @db.VarChar(500)
+  note          String?
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy     String?   @map("created_by") @db.Uuid
+  updatedBy     String?   @map("updated_by") @db.Uuid
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  materials MaterialSupplier[]
+  quotes    SupplierQuote[]
+
+  @@index([name])
+  @@map("suppliers")
+}
+
+model MaterialSupplier {
+  materialId     String   @map("material_id") @db.Uuid
+  supplierId     String   @map("supplier_id") @db.Uuid
+  supplierSku    String?  @map("supplier_sku") @db.VarChar(100)
+  leadTimeDays   Int?     @map("lead_time_days")
+  warrantyMonths Int?     @map("warranty_months")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  material Material @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@id([materialId, supplierId])
+  @@map("material_suppliers")
+}
+
+enum CostBasis {
+  EX_VAT
+  INC_VAT
+  DELIVERED_SITE
+  WAREHOUSE
+  WITH_SHIPPING
+}
+
+enum QuoteSource {
+  MANUAL
+  IMPORT
+}
+
+/// Báo giá nhà cung cấp – KHÔNG sửa sau khi tạo. Sai thì hủy (void) và tạo báo giá mới.
+model SupplierQuote {
+  id                      String      @id @default(uuid()) @db.Uuid
+  materialId              String      @map("material_id") @db.Uuid
+  supplierId              String?     @map("supplier_id") @db.Uuid
+  unitId                  String      @map("unit_id") @db.Uuid
+  quoteDate               DateTime    @map("quote_date") @db.Date
+  validUntil              DateTime?   @map("valid_until") @db.Date
+  purchasePrice           Decimal     @map("purchase_price") @db.Decimal(20, 4)
+  priceIncludesVat        Boolean     @map("price_includes_vat")
+  /// null = không chịu thuế / không xác định thuế
+  vatRate                 Decimal?    @map("vat_rate") @db.Decimal(9, 6)
+  discountMode            String?     @map("discount_mode") @db.VarChar(10)
+  discountValue           Decimal?    @map("discount_value") @db.Decimal(20, 6)
+  shippingPerUnit         Decimal     @default(0) @map("shipping_per_unit") @db.Decimal(20, 4)
+  shippingIncludedInPrice Boolean     @default(false) @map("shipping_included_in_price")
+  costBasis               CostBasis   @map("cost_basis")
+  /// Giá vốn thực tế / đơn vị – tính bằng @sati/calculation-engine, lưu kèm cấu phần
+  unitCost                Decimal     @map("unit_cost") @db.Decimal(20, 4)
+  costBreakdown           Json        @map("cost_breakdown")
+  leadTimeDays            Int?        @map("lead_time_days")
+  paymentTerms            String?     @map("payment_terms") @db.VarChar(500)
+  warrantyMonths          Int?        @map("warranty_months")
+  quotedBrand             String?     @map("quoted_brand") @db.VarChar(100)
+  quotedModel             String?     @map("quoted_model") @db.VarChar(150)
+  quotedOrigin            String?     @map("quoted_origin") @db.VarChar(100)
+  documentVersionId       String?     @map("document_version_id") @db.Uuid
+  sourceType              QuoteSource @default(MANUAL) @map("source_type")
+  importBatchId           String?     @map("import_batch_id") @db.Uuid
+  note                    String?
+  isVoided                Boolean     @default(false) @map("is_voided")
+  voidedReason            String?     @map("voided_reason") @db.VarChar(500)
+  voidedAt                DateTime?   @map("voided_at") @db.Timestamptz(6)
+  createdBy               String?     @map("created_by") @db.Uuid
+  createdAt               DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  material     Material               @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  supplier     Supplier?              @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  unit         Unit                   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  importBatch  ImportBatch?           @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
+  priceHistory MaterialPriceHistory[]
+
+  @@index([materialId, quoteDate])
+  @@index([supplierId])
+  @@map("supplier_quotes")
+}
+
+enum PriceType {
+  PURCHASE
+  MARKET_REFERENCE
+  AWARDED_BID_REFERENCE
+  SELLING_REFERENCE
+}
+
+/// Lịch sử giá – CHỈ THÊM. Trigger ở database chặn UPDATE/DELETE.
+model MaterialPriceHistory {
+  id              String    @id @default(uuid()) @db.Uuid
+  materialId      String    @map("material_id") @db.Uuid
+  supplierQuoteId String?   @map("supplier_quote_id") @db.Uuid
+  priceType       PriceType @map("price_type")
+  unitPrice       Decimal   @map("unit_price") @db.Decimal(20, 4)
+  /// Chỉ có với PURCHASE: giá vốn thực tế sau thuế/chiết khấu/vận chuyển
+  unitCost        Decimal?  @map("unit_cost") @db.Decimal(20, 4)
+  effectiveDate   DateTime  @map("effective_date") @db.Date
+  source          String    @db.VarChar(500)
+  importBatchId   String?   @map("import_batch_id") @db.Uuid
+  note            String?   @db.VarChar(1000)
+  createdBy       String?   @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  material Material       @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  quote    SupplierQuote? @relation(fields: [supplierQuoteId], references: [id], onDelete: Restrict)
+
+  @@index([materialId, effectiveDate])
+  @@map("material_price_history")
+}
+
+// ───────────────────────────── Import Excel (Sprint 2) ─────────────────────────────
+
+enum ImportStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+enum ImportRowDecision {
+  CREATE_NEW
+  LINK_EXISTING
+  SKIP
+}
+
+model ImportBatch {
+  id                String       @id @default(uuid()) @db.Uuid
+  projectId         String?      @map("project_id") @db.Uuid
+  documentId        String       @map("document_id") @db.Uuid
+  documentVersionNo Int          @map("document_version_no")
+  fileName          String       @map("file_name") @db.VarChar(255)
+  sha256            String       @db.Char(64)
+  sheetName         String       @map("sheet_name") @db.VarChar(100)
+  headerRow         Int          @map("header_row")
+  dataStartRow      Int          @map("data_start_row")
+  dataEndRow        Int?         @map("data_end_row")
+  /// { "A": "line_no", "B": "description", "H": "purchase_unit_price", ... }
+  columnMapping     Json         @map("column_mapping")
+  options           Json         @default("{}")
+  summary           Json         @default("{}")
+  status            ImportStatus @default(DRAFT)
+  createdBy         String?      @map("created_by") @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  confirmedBy       String?      @map("confirmed_by") @db.Uuid
+  confirmedAt       DateTime?    @map("confirmed_at") @db.Timestamptz(6)
+
+  rows   ImportRow[]
+  quotes SupplierQuote[]
+
+  @@index([projectId])
+  @@map("import_batches")
+}
+
+model ImportRow {
+  id                String             @id @default(uuid()) @db.Uuid
+  batchId           String             @map("batch_id") @db.Uuid
+  rowNumber         Int                @map("row_number")
+  /// Các dòng mô tả bổ sung đã gộp vào dòng này
+  mergedRows        Int[]              @map("merged_rows")
+  lineNo            String?            @map("line_no") @db.VarChar(30)
+  parentLineNo      String?            @map("parent_line_no") @db.VarChar(30)
+  isGroup           Boolean            @default(false) @map("is_group")
+  raw               Json
+  parsed            Json
+  errors            Json               @default("[]")
+  warnings          Json               @default("[]")
+  matchedMaterialId String?            @map("matched_material_id") @db.Uuid
+  matchReason       String?            @map("match_reason") @db.VarChar(100)
+  decision          ImportRowDecision  @default(SKIP)
+  resultMaterialId  String?            @map("result_material_id") @db.Uuid
+
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, rowNumber])
+  @@map("import_rows")
+}

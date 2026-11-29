@@ -1,7 +1,8 @@
 'use client';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileSearch, History, Lock, Trash2, Upload } from 'lucide-react';
+import { Download, FileInput, FileSearch, History, Lock, Trash2, Upload } from 'lucide-react';
 import { ALLOWED_DOCUMENT_EXTENSIONS, DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, isAllowedDocument } from '@sati/shared-types';
 import { api, API_URL } from '@/lib/api';
 import type { DocumentVersion, ProjectDocument } from '@/lib/types';
@@ -120,6 +121,11 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
                         <Button size="icon" variant="ghost" title="Xem cấu trúc Excel" onClick={() => setExcel({ documentId: d.id, versionNo: v.versionNo })}>
                           <FileSearch className="h-4 w-4" />
                         </Button>
+                      )}
+                      {v && ['xlsx', 'xlsm'].includes(v.extension) && (
+                        <Link href={`/imports/new?projectId=${projectId}&documentId=${d.id}&versionNo=${v.versionNo}`} title="Import vào thư viện vật tư">
+                          <Button size="sm" variant="ghost" type="button"><FileInput className="h-4 w-4" /> Import</Button>
+                        </Link>
                       )}
                       <Button size="icon" variant="ghost" title="Phiên bản" onClick={() => setVersionsOf(d.id)}><History className="h-4 w-4" /></Button>
                       <Button size="icon" variant="ghost" title="Xóa" onClick={() => setDeleting(d)}><Trash2 className="h-4 w-4 text-red-600" /></Button>

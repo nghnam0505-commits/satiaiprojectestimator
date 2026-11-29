@@ -7,9 +7,11 @@ import { CustomersModule } from './customers/customers.module';
 import { ProjectsModule } from './projects/projects.module';
 import { DocumentsModule } from './documents/documents.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { MaterialsModule } from './materials/materials.module';
+import { ImportsModule } from './imports/imports.module';
 
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule, CustomersModule, ProjectsModule, DocumentsModule, DashboardModule],
+  imports: [PrismaModule, CommonModule, AuditModule, CustomersModule, ProjectsModule, DocumentsModule, DashboardModule, MaterialsModule, ImportsModule],
   controllers: [HealthController],
 })
 export class AppModule {}

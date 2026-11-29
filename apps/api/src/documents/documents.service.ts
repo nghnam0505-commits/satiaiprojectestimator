@@ -148,13 +148,36 @@ export class DocumentsService {
 
   /** Gửi file Excel sang document-processor (Python) để phân tích cấu trúc sheet. Không gọi AI. */
   async excelStructure(projectId: string, documentId: string, versionNo: number) {
-    const { version, absPath } = await this.getVersionFile(projectId, documentId, versionNo);
-    if (!['xlsx', 'xlsm'].includes(version.extension)) {
+    const { version, absPath } = await this.getXlsxVersion(projectId, documentId, versionNo);
+    const body = await this.postToProcessor('/excel/inspect', absPath, version.originalFileName, {}, 'Không phân tích được file Excel');
+    return { source: { documentId, versionNo, fileName: version.originalFileName, sha256: version.sha256 }, ...body };
+  }
+
+  /** Đọc dữ liệu thô của vùng dòng (giá trị, công thức, lỗi) – phục vụ import có mapping. */
+  async excelRows(
+    projectId: string, documentId: string, versionNo: number,
+    params: { sheet: string; startRow: number; endRow?: number; columns: string[] },
+  ) {
+    const { version, absPath } = await this.getXlsxVersion(projectId, documentId, versionNo);
+    const fields: Record<string, string> = { sheet: params.sheet, start_row: String(params.startRow), columns: params.columns.join(',') };
+    if (params.endRow) fields.end_row = String(params.endRow);
+    const body = await this.postToProcessor('/excel/rows', absPath, version.originalFileName, fields, 'Không đọc được dữ liệu Excel');
+    return { version, data: body };
+  }
+
+  private async getXlsxVersion(projectId: string, documentId: string, versionNo: number) {
+    const r = await this.getVersionFile(projectId, documentId, versionNo);
+    if (!['xlsx', 'xlsm'].includes(r.version.extension)) {
       throw new BadRequestException('Chỉ phân tích được file .xlsx (file .xls cần lưu lại dạng .xlsx)');
     }
-    const url = `${loadEnv().DOCUMENT_PROCESSOR_URL}/excel/inspect`;
+    return r;
+  }
+
+  private async postToProcessor(path: string, absPath: string, fileName: string, fields: Record<string, string>, failMsg: string) {
+    const url = `${loadEnv().DOCUMENT_PROCESSOR_URL}${path}`;
     const form = new FormData();
-    form.append('file', await openAsBlob(absPath), version.originalFileName);
+    form.append('file', await openAsBlob(absPath), fileName);
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
     let res: Response;
     try {
       res = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(120_000) });
@@ -162,9 +185,12 @@ export class DocumentsService {
       this.logger.warn(`Không kết nối được document-processor: ${(e as Error).message}`);
       throw new ServiceUnavailableException('Dịch vụ xử lý tài liệu (document-processor) chưa chạy hoặc không phản hồi');
     }
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new BadRequestException((body as { detail?: string }).detail ?? 'Không phân tích được file Excel');
-    return { source: { documentId, versionNo, fileName: version.originalFileName, sha256: version.sha256 }, ...body };
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) {
+      const detail = body.detail;
+      throw new BadRequestException(typeof detail === 'string' ? detail : failMsg);
+    }
+    return body;
   }
 
   private assertExtension(fileName: string) {

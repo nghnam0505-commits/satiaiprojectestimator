@@ -1,6 +1,6 @@
 # Trạng thái dự án – SATI AI Project Estimator
 
-Cập nhật: 27/11/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 1 đã xong, chuẩn bị Sprint 2**
+Cập nhật: 29/11/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 2 đã xong (chờ review PR), chuẩn bị Sprint 3**
 
 ## 1. Module đã hoàn thành (đã kiểm thử)
 
@@ -14,29 +14,38 @@ Cập nhật: 27/11/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Spri
 | Quản lý tài liệu | Tải lên 10 định dạng (PDF, XLSX, XLS, CSV, DWG, DXF, JPG/JPEG, PNG, DOCX), tên tiếng Việt, phiên bản không ghi đè, SHA-256, phát hiện trùng, tải xuống, cờ tài liệu mật, xóa mềm có xác nhận, giới hạn dung lượng | Integration + UI |
 | Phân tích cấu trúc Excel (chuẩn bị S2) | Đọc mọi sheet, dòng tiêu đề 2 tầng, gợi ý vai trò cột, nhận diện loại giá (nhập / bán / thị trường / đã thầu / gốc-chưa rõ), phát hiện #REF!, #DIV/0!, ô công thức chưa có giá trị, dòng mô tả nhiều dòng, dòng tổng | 8 test Python (gồm file mẫu SatiGroup thật) + UI |
 | Module 01 – Dashboard (phần dữ liệu dự án) | Đếm tổng/đang thực hiện/đang lập dự toán/chờ duyệt/đã gửi báo giá, theo trạng thái, tổng ngân sách dự kiến, dự án gần đây, bộ lọc | Integration + UI |
+| Sprint 2 – Thư viện vật tư | Vật tư (mã VT-xxxxx tự sinh/nhập tay, nhóm, bộ môn, thương hiệu, model, thông số, xuất xứ, ĐVT, ngừng dùng), tìm không dấu, lọc theo nhóm/bộ môn/tình trạng giá, cảnh báo trùng tên (phải xác nhận mới tạo), không đổi ĐVT khi đã có báo giá, 24 đơn vị tính + 6 nhóm vật tư nền | Integration + UI |
+| Sprint 2 – Nhà cung cấp | NCC (mã NCC-xxxx), MST không trùng, điều khoản thanh toán/giao hàng/bảo hành, danh sách báo giá đã nhận | Integration + UI |
+| Sprint 2 – Giá vốn & lịch sử giá | Nhiều báo giá/vật tư; giá đã/chưa VAT, chiết khấu %/số tiền, vận chuyển, 5 cơ sở giá vốn, chặn cộng trùng vận chuyển; xem trước cấu phần giá vốn trước khi lưu; báo giá không sửa được (chỉ hủy có lý do); lịch sử giá chỉ ghi thêm (chặn bằng trigger PostgreSQL); giá thị trường / đã thầu / giá bán chỉ lưu dạng tham khảo; so sánh NCC (giá vốn, thương hiệu, model, giao hàng, thanh toán, bảo hành, xuất xứ, hết hạn) – không tự đặt hàng | 10 unit (landed cost) + integration + UI |
+| Sprint 2 – Import SatiGroup Estimate | Chọn sheet, dòng tiêu đề, vùng dữ liệu; mapping cột có gợi ý; đọc giá trị + công thức + lỗi qua Python; tách giá bán / giá nhập / giá thị trường / giá đã thầu; #REF!, #DIV/0!, công thức chưa tính → lỗi, không thành tiền; gộp dòng mô tả tiếp nối; nhận diện nhóm (5 → 5.1); bỏ dòng tổng; cảnh báo thành tiền ≠ SL×đơn giá, STT trùng, tên trùng, ĐVT lạ, thiếu giá nhập; đối chiếu thư viện theo mã/tên; xem trước → người dùng chọn xử lý từng dòng → xác nhận trong 1 transaction; không ghi đè thư viện; lịch sử import theo dự án | 8 unit + integration (gồm file mẫu SatiGroup thật) + UI |
+| Dashboard – vật tư chưa có giá | Đếm vật tư đang dùng chưa có báo giá hợp lệ (toàn thư viện), liên kết sang danh sách | Integration + UI |
 | Audit trail | Ghi before/after cho tạo/sửa/xóa/đổi trạng thái/tải tài liệu, xem trên trang dự án | Integration |
 
 ## 2. Module đang thực hiện
 
-Không có (Sprint 1 đã đóng).
+Không có. Sprint 2 nằm trên nhánh `sprint-2-material-database`, chờ review và merge vào `main`.
 
 ## 3. Module chưa thực hiện
 
 | Module | Sprint dự kiến |
 |---|---|
-| Module 07 – Thư viện vật tư, nhà cung cấp, giá nhập, lịch sử giá, IMPORT SATIGROUP ESTIMATE | S2 |
 | Module 06 – BOQ Engine (giao diện dạng Excel, công thức khối lượng, revision, định mức) | S3 |
 | Module 08/09 – Cost & Profit Engine (giao diện, lưu cấu hình theo dự án, báo cáo) – engine tính đã có | S4 |
 | Module 12 – Xuất XLSX/DOCX/PDF, báo giá khách hàng, template SatiGroup | S5 |
 | Module 03, 05, 10, 11 – AI Assistant, AI Design, AI Estimation, AI Provider Manager | S6 |
 | Module 04 – PDF/ảnh/OCR, DXF/DWG | S6–S7 |
-| Dashboard – chỉ số tài chính & cảnh báo vượt ngân sách / vật tư chưa có giá | S3–S4 (hiện hiển thị "—" kèm lý do, không số giả) |
+| Dashboard – chỉ số tài chính & cảnh báo vượt ngân sách | S3–S4 (hiện hiển thị "—" kèm lý do, không số giả) |
+| Import: lưu dòng import thành BOQ của dự án (hiện mới lưu vào thư viện + lịch sử import của dự án) | S3 |
 | Đăng nhập, kiểm tra quyền backend, backup/restore, đóng gói cài đặt | S8 |
 
 ## 4. Lỗi / hạn chế còn tồn tại
 
 1. **Chưa có đăng nhập** (giả định Phase 1 một người dùng). Giảm thiểu: mọi cổng chỉ bind `127.0.0.1`. Không được mở cổng ra mạng LAN trước Sprint 8.
 2. Phân tích Excel chỉ hỗ trợ `.xlsx/.xlsm`; file `.xls` cũ cần lưu lại dạng `.xlsx`.
+4. Import: "Liên kết vật tư có sẵn" chỉ chọn được vật tư hệ thống tự tìm thấy (trùng mã/tên); chưa có ô tìm kiếm để chọn vật tư khác.
+5. Import: dòng có ĐVT khác ĐVT của vật tư liên kết sẽ không được ghi giá (báo rõ trong kết quả) – cần khai báo hệ số quy đổi (chưa có giao diện).
+6. Cột giá không có nhóm phía trên (vd. cột F của sheet 21.10) không được tự gán loại giá – người dùng phải chọn khi mapping.
+7. Ảnh vật tư (`imagePath`) đã có trường trong DB nhưng chưa có giao diện tải ảnh.
 3. File Excel do thư viện (không phải Excel) tạo ra không có giá trị tính sẵn của công thức ⇒ hệ thống cảnh báo, cần mở và lưu bằng Excel trước khi import.
 4. Xử lý tài liệu đang đồng bộ (timeout 120 giây) – đủ cho Excel; cần hàng đợi job khi làm OCR/CAD (S6–S7).
 5. Tải xuống tài liệu gọi thẳng API ở `localhost:4000` – đúng cho Local PC; khi lên VPS cần reverse proxy cùng domain.

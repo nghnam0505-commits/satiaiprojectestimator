@@ -32,3 +32,26 @@ Mã nguồn: `packages/calculation-engine` · Test: `src/finance.test.ts` (16 ca
 - Giá vốn vật tư ghi rõ **cơ sở giá** (chưa VAT / đã VAT / giao tại công trình / nhập kho / kèm vận chuyển). Nếu cơ sở đã gồm vận chuyển thì dòng chi phí vận chuyển trực tiếp không áp dụng cho vật tư đó.
 - Dự phòng không áp lên các khoản người dùng đánh dấu đã có dự phòng trong đơn giá.
 - VAT tách riêng, không cộng vào giá vốn khi tính margin (trừ khi VAT đầu vào không được khấu trừ – người dùng chọn cơ sở "đã VAT").
+
+## 5. Giá vốn từ báo giá nhà cung cấp (Sprint 2 – `landedCost`)
+
+Thứ tự tính (Decimal, giữ 4 chữ số lẻ cho đơn giá):
+
+1. **Chiết khấu**: `giá sau CK = giá NCC − CK` (CK theo % hoặc số tiền/đơn vị).
+2. **Tách VAT**: nếu giá đã gồm VAT thì `giá chưa VAT = giá sau CK / (1 + VAT)`; thuế suất **bắt buộc nhập** theo hóa đơn NCC, hệ thống không mặc định.
+3. **Cơ sở giá vốn** (người dùng chọn cho từng báo giá):
+
+| Cơ sở | Giá vốn |
+|---|---|
+| Giá mua chưa VAT | giá chưa VAT (không được nhập vận chuyển) |
+| Giá mua đã VAT | giá chưa VAT + VAT (khi VAT đầu vào không khấu trừ) |
+| Giá giao đến công trình | giá chưa VAT; bắt buộc đánh dấu "giá đã gồm vận chuyển", vận chuyển cộng thêm = 0 |
+| Giá nhập kho | giá chưa VAT + vận chuyển về kho |
+| Giá mua kèm vận chuyển | giá chưa VAT + vận chuyển |
+
+4. **Chống tính trùng vận chuyển**: nếu đánh dấu "giá NCC đã gồm vận chuyển" mà vẫn nhập vận chuyển > 0 → báo lỗi.
+5. **Quy đổi đơn vị**: nếu đơn vị báo giá khác đơn vị vật tư, giá vốn chia cho hệ số quy đổi; không có hệ số → báo lỗi, không lưu.
+
+Ví dụ (đã kiểm thử): giá 10.800.000 đã gồm VAT 8%, vận chuyển 200.000, cơ sở "kèm vận chuyển" → chưa VAT 10.000.000 → giá vốn **10.200.000**. Giá 9.500.000, CK 5% → **9.025.000**.
+
+**Không phải giá vốn**: giá thị trường, giá đã thầu, giá bán trong file cũ chỉ lưu ở lịch sử giá với loại `*_REFERENCE`, không bao giờ dùng làm giá vốn.

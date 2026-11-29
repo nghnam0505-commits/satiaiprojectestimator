@@ -107,7 +107,14 @@ export default function DashboardPage() {
                 <CardHeader><CardTitle>Cảnh báo</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm text-slate-600">
                   <div className="flex gap-2"><AlertTriangle className="h-4 w-4 text-slate-400" /> Dự án vượt ngân sách: chưa có dữ liệu</div>
-                  <div className="flex gap-2"><AlertTriangle className="h-4 w-4 text-slate-400" /> Vật tư chưa có giá: chưa có dữ liệu</div>
+                  <div className="flex gap-2">
+                    <AlertTriangle className={`h-4 w-4 ${data.alerts.materialsWithoutPrice ? 'text-amber-500' : 'text-slate-400'}`} />
+                    {data.alerts.materialsWithoutPrice === null ? 'Vật tư chưa có giá: chưa có dữ liệu' : (
+                      <Link href="/materials?priceStatus=MISSING" className="hover:underline">
+                        Vật tư chưa có giá: <b className="num">{data.alerts.materialsWithoutPrice}</b> / {data.alerts.materialsTotal ?? 0} vật tư
+                      </Link>
+                    )}
+                  </div>
                   <p className="text-xs text-slate-400">{data.alerts.reason}</p>
                 </CardContent>
               </Card>

@@ -46,3 +46,23 @@ export function parseVndInput(input: string): string {
   if (!s) return '';
   return s.replace(/\./g, '').replace(',', '.');
 }
+
+/** "8" → "0.08", "8,5" → "0.085" (phần trăm → tỷ lệ, xử lý bằng chuỗi để không sai số). */
+export function percentToRate(input: string): string {
+  const s = input.trim().replace(',', '.').replace('%', '');
+  if (!/^\d+(\.\d+)?$/.test(s)) return '';
+  const [i, f = ''] = s.split('.');
+  const padded = i.padStart(3, '0');
+  const rate = `${padded.slice(0, -2).replace(/^0+(?=\d)/, '')}.${padded.slice(-2)}${f}`;
+  return rate.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+}
+
+/** "0.08" → "8", "0.085" → "8,5" (tỷ lệ → phần trăm để hiển thị). */
+export function rateToPercent(rate: string | null | undefined): string {
+  if (!rate) return '';
+  const [i, f = ''] = rate.split('.');
+  const fp = f.padEnd(2, '0');
+  const int = `${i}${fp.slice(0, 2)}`.replace(/^0+(?=\d)/, '');
+  const frac = fp.slice(2).replace(/0+$/, '');
+  return frac ? `${int},${frac}` : int;
+}
