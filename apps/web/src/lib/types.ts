@@ -34,8 +34,11 @@ export interface Dashboard {
   projects: { total: number; active: number; estimating: number; pendingApproval: number; submitted: number };
   byStatus: { status: ProjectStatus; count: number }[];
   budget: { totalBudgetVnd: string | null; projectsWithBudget: number };
-  finance: { totalEstimateValue: string | null; totalCost: string | null; totalExpectedProfit: string | null; averageMargin: string | null; reason: string };
-  alerts: { overBudgetProjects: number | null; materialsWithoutPrice: number | null; materialsTotal?: number; reason: string };
+  finance: { totalEstimateValue: string | null; totalCost: string | null; totalExpectedProfit: string | null; averageMargin: string | null; estimatesCount?: number; reason: string };
+  alerts: {
+    overBudgetProjects: number | null; materialsWithoutPrice: number | null; materialsTotal?: number; reason: string;
+    overBudgetList?: { id: string; code: string; name: string; budgetVnd: string; totalPayment: string; revisionNo: number }[];
+  };
   recentProjects: { id: string; code: string; name: string; status: ProjectStatus; updatedAt: string; customer: { name: string } | null }[];
 }
 
@@ -121,7 +124,8 @@ export interface BoqItem {
   quantity: string | null; formulaType: BoqFormulaType; formulaParams: Record<string, string>; factor: string | null; factorConfirmed: boolean;
   formulaText: string | null; unitCost: string | null; costAmount: string | null; costSource: BoqCostSource; supplierQuoteId: string | null;
   costNote: string | null; sourceType: BoqItemSource['sourceType']; note: string | null; status: 'DRAFT' | 'APPROVED';
-  approvedAt: string | null; sortOrder: number; createdAt: string; updatedAt: string;
+  approvedAt: string | null; sortOrder: number; createdAt: string; updatedAt: string; normId?: string | null;
+  norm?: { id: string; code: string; version: number; name: string; value: string } | null;
   sources: BoqItemSource[]; material: { id: string; code: string; name: string; unit: { name: string } } | null;
 }
 export interface BoqGroupTotal { total: string; lines: number; incompleteLines: number }
@@ -139,4 +143,81 @@ export interface BoqSheetListItem {
 }
 export interface BoqRevision extends BoqRevisionInfo {
   snapshot: { categories: { id: string; code: string; name: string; discipline: { code: string; name: string } }[]; items: BoqItem[]; summary: BoqSheet['summary'] };
+}
+
+// ───────── Sprint 4: dự toán, lợi nhuận, VAT, định mức ─────────
+export interface TaxRate { id: string; code: string; name: string; kind: 'STANDARD' | 'ZERO' | 'EXEMPT'; rate: string | null; isActive: boolean; note: string | null }
+export interface Norm {
+  id: string; code: string; version: number; name: string; normType: string; value: string; unit: string; baseUnit: string;
+  scope: string | null; referenceSource: string | null; confirmedBy: string | null; confirmedAt: string | null; isActive: boolean; note: string | null; createdAt: string;
+}
+export type MarginSource = 'CATEGORY' | 'DISCIPLINE' | 'PROJECT' | 'MANUAL_PRICE' | 'NONE';
+export interface EstimateLineCalc {
+  id: string; quantity: string; directCost: string; allocatedCost: string; fullCost: string; appliedMargin: string | null; marginSource: MarginSource;
+  unitSellPrice: string | null; sellAmount: string | null; discount: string; netAmount: string | null; taxRate: string | null; taxConfigured: boolean;
+  vat: string | null; profit: string | null; actualMargin: string | null; belowTarget: boolean;
+}
+export interface GroupFinance {
+  directCost: string; fullCost: string; sellAmount: string; netAmount: string; profit: string; actualMargin: string | null;
+  targetMargin: string | null; costShare: string | null; lines: number;
+}
+export interface EstimateWarning { code: string; message: string; refs?: string[] }
+export interface EstimateLine {
+  boqItemId: string; code: string; name: string; description: string | null; brand: string | null; model: string | null; origin: string | null;
+  unitName: string | null; itemType: BoqItemType; boqStatus: string; categoryId: string; disciplineId: string | null;
+  quantity: string | null; unitCost: string | null; factor: string | null;
+  taxRateId: string | null; taxCode: string | null; taxSource: 'LINE' | 'CATEGORY' | 'DISCIPLINE' | 'ITEM_TYPE' | null;
+  overrideUnitSellPrice: string | null; overrideTaxRateId: string | null; overrideNote: string | null; calc: EstimateLineCalc | null;
+}
+export interface ProjectCost {
+  id: string; kind: 'DIRECT' | 'INDIRECT'; category: string; name: string; disciplineId: string | null; mode: 'AMOUNT' | 'RATE';
+  amount: string | null; rate: string | null; base: 'BOQ_DIRECT' | 'DIRECT_TOTAL' | null; note: string | null; computedAmount: string | null;
+}
+export interface EstimateResultSummary {
+  boqDirect: string; extraDirect: string; directTotal: string; indirectTotal: string; contingency: string; totalCost: string;
+  sellBeforeDiscount: string; discountRateAmount: string; discountFixedAmount: string; discountTotal: string; sellingPrice: string;
+  profit: string; actualMargin: string | null; targetMargin: string | null; marginGap: string | null;
+  vatTotal: string; vatByRate: { key: string; rate: string | null; base: string; vat: string }[]; vatComplete: boolean; totalPayment: string;
+  incompleteLineIds: string[];
+  byDiscipline: Record<string, GroupFinance>; byCategory: Record<string, GroupFinance>; byItemType: Record<string, GroupFinance>; bySupplier: Record<string, GroupFinance>;
+  warnings: EstimateWarning[];
+}
+export interface EstimateRevisionInfo {
+  id: string; revisionNo: number; note: string | null; createdAt: string; totalCost: string; sellingPrice: string; profit: string;
+  actualMargin: string | null; targetMargin: string | null; vatTotal: string; totalPayment: string; boqRevisionNo: number | null;
+  approvals: { id: string; action: 'APPROVE' | 'REJECT'; note: string | null; createdAt: string }[];
+}
+export interface Estimate {
+  id: string; projectId: string; status: 'DRAFT' | 'INTERNAL_APPROVED'; approvedRevisionNo: number | null; version: number; currentRevisionNo: number;
+  project: { id: string; code: string; name: string; budgetVnd: string | null; customer?: { name: string } | null };
+  settings: {
+    targetMargin: string | null; discountRate: string | null; discountAmount: string | null; contingencyMode: 'NONE' | 'AMOUNT' | 'RATE';
+    contingencyRate: string | null; contingencyAmount: string | null; contingencyBase: 'DIRECT' | 'DIRECT_AND_INDIRECT' | null; contingencyNote: string | null; note: string | null;
+  };
+  boqRevisionNo: number | null;
+  categories: { id: string; code: string; name: string; disciplineId: string }[];
+  disciplines: { id: string; code: string; name: string; sortOrder: number }[];
+  costs: ProjectCost[];
+  marginRules: { id: string; scope: 'DISCIPLINE' | 'CATEGORY'; targetId: string; margin: string }[];
+  taxRules: { id: string; scope: 'ITEM_TYPE' | 'DISCIPLINE' | 'CATEGORY'; targetKey: string; taxRateId: string; taxCode: string }[];
+  lines: EstimateLine[];
+  result: EstimateResultSummary;
+  budget: { budgetVnd: string | null; overBudget: boolean };
+  revisions: EstimateRevisionInfo[];
+  hasUnsavedChanges: boolean;
+}
+export interface EstimateListItem {
+  id: string; projectId: string; project: { id: string; code: string; name: string; budgetVnd: string | null }; status: Estimate['status'];
+  currentRevisionNo?: number; approvedRevisionNo?: number | null; updatedAt?: string; totalCost?: string; sellingPrice?: string; profit?: string;
+  actualMargin?: string | null; targetMargin?: string | null; marginGap?: string | null; vatTotal?: string; totalPayment?: string;
+  overBudget?: boolean; warnings?: number; error: string | null;
+}
+export interface CustomerEstimate {
+  project: { code: string; name: string; customer: { name: string } | null };
+  disciplines: { id: string; code: string; name: string }[]; categories: { id: string; code: string; name: string; disciplineId: string }[];
+  lines: { no: number; code: string; name: string; description: string | null; brand: string | null; model: string | null; origin: string | null;
+    unitName: string | null; quantity: string | null; unitPrice: string | null; amount: string | null; taxCode: string | null; taxRate: string | null; categoryId: string; disciplineId: string | null }[];
+  byDiscipline: Record<string, string>; byCategory: Record<string, string>;
+  totals: { subtotal: string; discount: string; afterDiscount: string; vatByRate: { key: string; rate: string | null; base: string; vat: string }[]; vatTotal: string; totalPayment: string };
+  notes: string[];
 }

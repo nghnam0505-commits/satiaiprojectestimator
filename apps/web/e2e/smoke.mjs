@@ -27,8 +27,8 @@ const step = async (name, fn) => {
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'vi-VN' });
 const consoleErrors = [];
-// Ngoại lệ duy nhất: GET /projects/:id/boq trả 404 khi dự án CHƯA có BOQ (trạng thái hợp lệ, trang hiển thị nút “Tạo bảng BOQ”).
-const expected404 = (url) => /\/api\/projects\/[0-9a-f-]+\/boq$/.test(url);
+// Ngoại lệ duy nhất: GET /projects/:id/boq (hoặc /estimate) trả 404 khi dự án CHƯA có BOQ/dự toán (trạng thái hợp lệ, trang hiển thị nút “Tạo …”).
+const expected404 = (url) => /\/api\/projects\/[0-9a-f-]+\/(boq|estimate)$/.test(url);
 page.on('console', (m) => m.type() === 'error' && !expected404(m.location().url) && consoleErrors.push(m.text() + ' @ ' + m.location().url));
 page.on('response', (r) => r.status() >= 400 && !(r.status() === 404 && expected404(r.url())) && consoleErrors.push(`HTTP ${r.status()} ${r.url()}`));
 
@@ -328,8 +328,124 @@ try {
     await page.getByRole('link', { name: new RegExp(projectName.replace(/[[\]]/g, '\\$&')) }).waitFor();
   });
 
+  await step('Thuế VAT: khai báo thuế suất trong Cài đặt (không có sẵn)', async () => {
+    await page.goto(`${BASE}/settings`);
+    await page.getByRole('button', { name: '+ Thêm thuế suất' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Mã thuế suất').fill(`V8-${stamp}`);
+    await dlg.getByLabel('Tên thuế suất').fill('VAT 8% kiểm thử');
+    await dlg.getByLabel('Thuế suất %').fill('8');
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    await page.getByRole('cell', { name: `V8-${stamp}` }).waitFor();
+  });
+
+  await step('Dự toán: mở từ trang dự án và tạo dự toán', async () => {
+    await page.goto(`${BASE}/projects`);
+    await page.getByLabel('Tìm kiếm').fill(stamp);
+    await page.getByRole('link', { name: projectName }).click();
+    await page.getByRole('heading', { name: projectName }).waitFor();
+    await page.getByRole('link', { name: 'Dự toán', exact: true }).last().click();
+    await page.getByRole('button', { name: 'Tạo dự toán' }).click();
+    await page.getByRole('heading', { name: 'Dự toán nội bộ' }).waitFor();
+    await page.getByTestId('estimate-warnings').getByText(/chưa có giá bán/).first().waitFor();
+  });
+
+  await step('Dự toán: margin 20% → giá bán = giá thành / (1 − 20%)', async () => {
+    await page.getByLabel('Margin mục tiêu').fill('20');
+    await page.getByRole('button', { name: 'Lưu cấu hình' }).click();
+    const sum = page.getByTestId('estimate-summary');
+    await sum.getByText(/% \/ 20%$/).waitFor();
+  });
+
+  await step('Dự toán: thêm chi phí gián tiếp, xóa có xác nhận', async () => {
+    await page.getByRole('tab', { name: 'Chi phí' }).click();
+    await page.getByRole('button', { name: '+ Thêm khoản gián tiếp' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Loại chi phí').selectOption('PROJECT_MANAGEMENT');
+    await dlg.getByLabel('Tên khoản').fill('Quản lý dự án kiểm thử');
+    await dlg.getByLabel('Số tiền').fill('1.000.000');
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    await page.getByRole('cell', { name: 'Quản lý dự án kiểm thử', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Xóa Quản lý dự án kiểm thử' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Xóa' }).click();
+    await page.getByRole('cell', { name: 'Quản lý dự án kiểm thử', exact: true }).waitFor({ state: 'detached' });
+  });
+
+  await step('Dự toán: VAT theo loại dòng, giá bán nhập tay phải có lý do', async () => {
+    await page.getByRole('tab', { name: 'Cấu hình margin & VAT' }).click();
+    await page.getByLabel('VAT loại Vật tư', { exact: true }).selectOption({ label: `V8-${stamp} – VAT 8% kiểm thử` });
+    await page.getByRole('tab', { name: 'Chi tiết dòng' }).click();
+    await page.getByRole('cell', { name: new RegExp(`^V8-${stamp}`) }).first().waitFor();
+    await page.getByRole('button', { name: 'Sửa giá bán BOQ-0002' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Đơn giá bán nhập tay').fill('12.000.000');
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await dlg.getByText('Nhập lý do khi nhập tay đơn giá bán').waitFor();
+    await dlg.getByLabel('Lý do giá').fill('Giá chào cạnh tranh');
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    await page.getByText('Lý do giá: Giá chào cạnh tranh').waitFor();
+    await page.screenshot({ path: join(shots, '12-du-toan.png'), fullPage: true });
+  });
+
+  await step('Dự toán: báo cáo lợi nhuận và bản khách hàng (không lộ giá vốn)', async () => {
+    await page.getByRole('tab', { name: 'Báo cáo lợi nhuận' }).click();
+    await page.getByText('Theo nhà cung cấp').waitFor();
+    await page.getByRole('tab', { name: 'Bản khách hàng' }).click();
+    const t = page.getByTestId('customer-table');
+    await t.getByText('Tổng thanh toán').or(page.getByText('Tổng thanh toán')).first().waitFor();
+    const text = (await t.innerText()).toLowerCase();
+    for (const bad of ['giá vốn', 'giá thành', 'lợi nhuận', 'margin']) if (text.includes(bad)) throw new Error(`Bản khách hàng chứa “${bad}”`);
+    await page.screenshot({ path: join(shots, '13-ban-khach-hang.png'), fullPage: true });
+  });
+
+  await step('Dự toán: lưu phiên bản R1, không duyệt phải ghi lý do', async () => {
+    await page.getByRole('tab', { name: 'Phiên bản & duyệt' }).click();
+    await page.getByLabel('Ghi chú phiên bản').fill('Dự toán kiểm thử');
+    await page.getByRole('button', { name: 'Lưu phiên bản R1' }).click();
+    await page.getByText('Dự toán kiểm thử').waitFor();
+    await page.getByRole('button', { name: 'Không duyệt' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Lý do không duyệt').fill('Cần bổ sung VAT cho nhân công');
+    await dlg.getByRole('button', { name: 'Xác nhận không duyệt' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    await page.getByText(/Cần bổ sung VAT cho nhân công/).waitFor();
+  });
+
+  await step('Danh sách dự toán, phân tích lợi nhuận, dashboard tài chính', async () => {
+    await page.goto(`${BASE}/estimates`);
+    await page.getByRole('link', { name: new RegExp(projectName.replace(/[[\]]/g, '\\$&')) }).waitFor();
+    await page.goto(`${BASE}/profit`);
+    await page.getByRole('link', { name: new RegExp(projectName.replace(/[[\]]/g, '\\$&')) }).first().waitFor();
+    await page.goto(`${BASE}/`);
+    await page.getByText('Tổng giá trị dự toán').waitFor();
+    const v = await page.getByText('Tổng giá trị dự toán').locator('..').innerText();
+    if (!/\d.*₫/.test(v)) throw new Error(`Dashboard chưa hiển thị giá trị dự toán: ${v}`);
+  });
+
+  await step('Thư viện định mức: tạo, xác nhận', async () => {
+    await page.goto(`${BASE}/norms`);
+    await page.getByRole('button', { name: '+ Thêm định mức' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Mã định mức').fill(`DM-${stamp}`);
+    await dlg.getByLabel('Tên định mức').fill('Cáp mạng cho 1 điểm');
+    await dlg.getByLabel('Giá trị định mức').fill('35');
+    await dlg.getByLabel('Đơn vị kết quả').fill('m');
+    await dlg.getByLabel('Đơn vị cơ sở').fill('điểm');
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    const row = page.getByRole('row', { name: new RegExp(`DM-${stamp}`) });
+    await row.getByText('Chưa xác nhận').waitFor();
+    await row.getByRole('button', { name: 'Xác nhận' }).click();
+    await page.getByRole('dialog').getByLabel('Người xác nhận').fill('Kỹ sư kiểm thử');
+    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận' }).click();
+    await row.getByText('Đã xác nhận').waitFor();
+  });
+
   await step('Module chưa triển khai hiển thị thông báo trung thực', async () => {
-    await page.goto(`${BASE}/modules/estimate`);
+    await page.goto(`${BASE}/modules/quotation`);
     await page.getByText('Module này chưa được triển khai.').waitFor();
   });
 

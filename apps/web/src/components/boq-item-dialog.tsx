@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BOQ_COST_SOURCES, BOQ_FORMULA_PARAM_LABELS, BOQ_FORMULA_TYPES, BOQ_ITEM_TYPES } from '@sati/shared-types';
 import { api } from '@/lib/api';
-import type { BoqCategory, BoqCostSource, BoqFormulaType, BoqItem, BoqItemType, Material, Paged } from '@/lib/types';
+import type { BoqCategory, BoqCostSource, BoqFormulaType, BoqItem, BoqItemType, Material, Norm, Paged } from '@/lib/types';
 import { formatVnd, parseQty, parseVndInput } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -23,7 +23,7 @@ export const FORMULA_PARAMS: Record<BoqFormulaType, string[]> = {
 interface Form {
   categoryId: string; itemType: BoqItemType; materialId: string; materialLabel: string; name: string; description: string;
   brand: string; model: string; origin: string; unitName: string; formulaType: BoqFormulaType; params: Record<string, string>;
-  factor: string; factorConfirmed: boolean; drawingRef: string; costSource: BoqCostSource; unitCost: string; costNote: string; note: string;
+  factor: string; factorConfirmed: boolean; drawingRef: string; costSource: BoqCostSource; unitCost: string; costNote: string; note: string; normId: string;
 }
 
 function initial(categories: BoqCategory[], item?: BoqItem | null, categoryId?: string): Form {
@@ -33,12 +33,12 @@ function initial(categories: BoqCategory[], item?: BoqItem | null, categoryId?: 
       name: item.name, description: item.description ?? '', brand: item.brand ?? '', model: item.model ?? '', origin: item.origin ?? '', unitName: item.unitName ?? '',
       formulaType: item.formulaType, params: { ...(item.formulaParams ?? {}) }, factor: item.factor ?? '', factorConfirmed: item.factorConfirmed,
       drawingRef: item.sources.filter((s) => s.sourceType === 'DRAWING').pop()?.reference ?? '', costSource: item.costSource,
-      unitCost: item.costSource === 'MANUAL' ? (item.unitCost ?? '') : '', costNote: item.costSource === 'MANUAL' ? (item.costNote ?? '') : '', note: item.note ?? '',
+      unitCost: item.costSource === 'MANUAL' ? (item.unitCost ?? '') : '', costNote: item.costSource === 'MANUAL' ? (item.costNote ?? '') : '', note: item.note ?? '', normId: item.normId ?? '',
     };
   }
   return {
     categoryId: categoryId ?? categories[0]?.id ?? '', itemType: 'MATERIAL', materialId: '', materialLabel: '', name: '', description: '', brand: '', model: '',
-    origin: '', unitName: '', formulaType: 'MANUAL', params: {}, factor: '', factorConfirmed: false, drawingRef: '', costSource: 'NONE', unitCost: '', costNote: '', note: '',
+    origin: '', unitName: '', formulaType: 'MANUAL', params: {}, factor: '', factorConfirmed: false, drawingRef: '', costSource: 'NONE', unitCost: '', costNote: '', note: '', normId: '',
   };
 }
 
@@ -64,6 +64,12 @@ export function BoqItemDialog({
     enabled: open && search.trim().length >= 2,
   });
 
+  const norms = useQuery({
+    queryKey: ['norms', 'confirmed'],
+    queryFn: () => api<Norm[]>('/norms?confirmedOnly=true'),
+    enabled: open && f.formulaType === 'POINTS_X_NORM',
+  });
+
   const save = useMutation({
     mutationFn: () => {
       const body = {
@@ -74,6 +80,7 @@ export function BoqItemDialog({
         factor: f.factor ? parseQty(f.factor) : undefined, factorConfirmed: f.factorConfirmed, drawingRef: f.drawingRef,
         costSource: f.costSource, unitCost: f.costSource === 'MANUAL' ? parseVndInput(f.unitCost) : undefined,
         costNote: f.costSource === 'MANUAL' ? f.costNote : undefined, note: f.note,
+        normId: f.formulaType === 'POINTS_X_NORM' && f.normId ? f.normId : undefined,
       };
       return item
         ? api<BoqItem>(`/projects/${projectId}/boq/items/${item.id}`, { method: 'PUT', json: body })
@@ -163,9 +170,20 @@ export function BoqItemDialog({
                 {Object.entries(BOQ_FORMULA_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </Select>
             </Field>
+            {f.formulaType === 'POINTS_X_NORM' && (
+              <Field label="Định mức từ thư viện (đã xác nhận)" hint="Chọn để lấy giá trị định mức; để trống = nhập tay" className="md:col-span-3">
+                <Select aria-label="Định mức từ thư viện" value={f.normId} onChange={(e) => {
+                  const n = norms.data?.find((x) => x.id === e.target.value);
+                  setF((p) => ({ ...p, normId: e.target.value, params: n ? { ...p.params, normPerPoint: n.value } : p.params }));
+                }}>
+                  <option value="">— Nhập tay —</option>
+                  {norms.data?.map((n) => <option key={n.id} value={n.id}>{n.code} v{n.version} – {n.name}: {n.value} {n.unit}/{n.baseUnit}</option>)}
+                </Select>
+              </Field>
+            )}
             {FORMULA_PARAMS[f.formulaType].map((p) => (
               <Field key={p} label={BOQ_FORMULA_PARAM_LABELS[p] ?? p} hint={freeQty ? 'Bỏ trống nếu chưa xác định' : undefined}>
-                <Input inputMode="decimal" value={f.params[p] ?? ''} onChange={(e) => set('params', { ...f.params, [p]: e.target.value })} aria-label={BOQ_FORMULA_PARAM_LABELS[p] ?? p} />
+                <Input inputMode="decimal" value={f.params[p] ?? ''} disabled={p === 'normPerPoint' && !!f.normId && f.formulaType === 'POINTS_X_NORM'} onChange={(e) => set('params', { ...f.params, [p]: e.target.value })} aria-label={BOQ_FORMULA_PARAM_LABELS[p] ?? p} />
               </Field>
             ))}
             <Field label="Hệ số hao hụt / dự phòng" hint="Bỏ trống = không áp dụng">

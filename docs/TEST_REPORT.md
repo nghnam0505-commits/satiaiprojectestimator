@@ -1,4 +1,40 @@
-# Báo cáo kiểm thử – Sprint 0, 1, 2 & 3
+# Báo cáo kiểm thử – Sprint 0 → 4
+
+## Sprint 4 – Dự toán & Lợi nhuận (01/12/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ**. UI: `node apps/web/e2e/smoke.mjs` trên bản build production (API + web + document-processor + PostgreSQL 16) → **38/38 bước**, không lỗi console.
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck (5 workspace) + Ruff | Đạt, 0 lỗi |
+| Unit – calculation-engine (16 test mới `estimate.test.ts`) | **50/50** |
+| Unit – shared-types (4 test mới: thuế suất, dự phòng phải ghi lý do, chi phí, định mức) | **22/22** |
+| Unit – api / web | **17/17** · **10/10** |
+| Integration – API + PostgreSQL thật | **85/85** (16 test mới trong `estimate.e2e-spec.ts`; 5 test cần file mẫu chạy khi có `SATI_SAMPLE_XLSX`) |
+| Document processor (Pytest) | **12/12** |
+| UI thao tác thực tế (Chrome headless) | **38/38 bước** (9 bước mới: thuế suất, tạo dự toán, margin, chi phí + xóa có xác nhận, VAT + giá nhập tay, báo cáo lợi nhuận, bản khách hàng không lộ giá vốn, phiên bản/không duyệt, danh sách + dashboard, định mức) |
+
+### Đối chiếu Phần 17.4 / 17.5 (kiểm thử qua API với PostgreSQL thật)
+
+| Tiêu chí | Kết quả |
+|---|---|
+| Vật tư 500 tr + nhân công 100 tr + vận chuyển 20 tr + QLDA 30 tr + khác 10 tr = **660.000.000** | Đạt |
+| Margin 20% → giá bán **825.000.000**, lợi nhuận **165.000.000**, margin thực tế 20% | Đạt |
+| Margin 0% / 10% / 50% → 660.000.000 / 733.333.333 / 1.320.000.000 | Đạt (unit) |
+| Margin ≥ 100%, âm, sai định dạng → bị từ chối | Đạt (unit + API 400) |
+| Margin theo nhóm / bộ môn ưu tiên hơn dự án | Đạt |
+| Giá bán nhập tay phải có lý do; margin thấp hơn mục tiêu được cảnh báo | Đạt |
+| Chiết khấu 5% + giảm 1.000.000 → 782.750.000, margin 15,68% + cảnh báo | Đạt |
+| VAT theo loại dòng / bộ môn / dòng (8%, 10%, không chịu thuế) → VAT 68.750.000, tổng 893.750.000; dòng chưa có thuế được cảnh báo | Đạt |
+| Không có thuế suất / định mức / tỷ lệ chi phí mặc định | Đạt (danh mục rỗng khi khởi tạo) |
+| Dự phòng phải ghi cơ sở; cảnh báo trùng với hệ số hao hụt BOQ | Đạt |
+| Vượt ngân sách (893,75 tr > 850 tr) được cảnh báo, hiện trên dashboard | Đạt |
+| Bản khách hàng không chứa khóa cost/profit/margin/direct/budget | Đạt (kiểm tra đệ quy toàn bộ JSON + kiểm tra giao diện) |
+| Phiên bản dự toán, lịch sử duyệt không sửa/xóa được (trigger PostgreSQL) | Đạt |
+| Không duyệt khi BOQ đổi sau khi lưu phiên bản / còn dòng thiếu dữ liệu | Đạt |
+| Chống ghi đè cấu hình (khóa lạc quan) → 409 | Đạt |
+| Định mức: phiên bản mới không ghi đè; chỉ định mức đã xác nhận dùng được trong BOQ (100 điểm × 35 × 1,1 = 3.850) | Đạt |
+
 
 ## Sprint 3 – Bóc tách BOQ (29/11/2026)
 

@@ -65,6 +65,8 @@ const itemFields = {
   factorConfirmed: z.boolean().default(false),
   /** Tham chiếu bản vẽ – bắt buộc khi khối lượng lấy theo bản vẽ */
   drawingRef: optText(255),
+  /** Định mức đã xác nhận (chỉ dùng với công thức Số điểm × Định mức) */
+  normId: optUuid,
   costSource: z.enum(['NONE', 'LIBRARY_QUOTE', 'MANUAL']),
   unitCost: optDecimal,
   costNote: optText(500),
@@ -73,6 +75,7 @@ const itemFields = {
 
 export const boqItemSchema = z
   .object(itemFields)
+  .refine((d) => !d.normId || d.formulaType === 'POINTS_X_NORM', { message: 'Định mức chỉ dùng với công thức Số điểm × Định mức', path: ['normId'] })
   .refine((d) => d.costSource !== 'MANUAL' || d.unitCost !== undefined, { message: 'Nhập giá vốn', path: ['unitCost'] })
   .refine((d) => d.costSource !== 'MANUAL' || !!d.costNote, { message: 'Ghi nguồn của giá vốn nhập tay', path: ['costNote'] })
   .refine((d) => d.costSource !== 'LIBRARY_QUOTE' || !!d.materialId, { message: 'Chọn vật tư trong thư viện để lấy giá', path: ['materialId'] });

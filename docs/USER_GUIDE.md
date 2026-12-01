@@ -91,5 +91,22 @@ Mở dự án → **Bóc tách BOQ** → **Tạo bảng BOQ** (mỗi dự án m�
 
 BOQ là tài liệu **nội bộ** (có giá vốn) – báo giá khách hàng ở Sprint 5 sẽ không chứa giá vốn.
 
+Với công thức **Số điểm × Định mức**, có thể chọn định mức đã xác nhận trong **Thư viện định mức** (giá trị lấy từ thư viện, không sửa tay được); bỏ chọn để nhập tay.
+
+## 9b. Thư viện định mức
+Menu **Thư viện định mức** → **+ Thêm định mức**: mã, loại (vật tư, nhân công, vật tư phụ, hao hụt, thi công), giá trị (vd. 35 m cáp / 1 điểm), phạm vi áp dụng, nguồn tham chiếu. Định mức mới ở trạng thái **Chưa xác nhận** – bấm **Xác nhận** và ghi tên người xác nhận thì mới dùng được trong BOQ. Muốn đổi giá trị: **Phiên bản mới** (bản cũ được giữ, ngừng dùng). Hệ thống không có định mức sẵn.
+
+## 9c. Dự toán nội bộ
+Chuẩn bị: khai báo thuế suất ở **Cài đặt hệ thống → Thuế suất VAT** (hệ thống không đặt sẵn 8%/10%). Mở dự án (đã có BOQ) → **Dự toán** → **Tạo dự toán**. Thẻ đầu trang: giá thành, giá bán, chiết khấu, lợi nhuận, margin thực tế/mục tiêu, VAT, tổng thanh toán so với ngân sách; các cảnh báo hiện ngay bên dưới.
+
+1. **Cấu hình margin & VAT**: nhập margin mục tiêu của dự án (vd. 20 → giá bán = giá thành / (1 − 20%)), chiết khấu %, giảm giá (đồng), dự phòng (theo % trên trực tiếp hoặc trực tiếp + gián tiếp, hoặc số tiền – **bắt buộc ghi cơ sở**, không áp mặc định). Bảng margin theo bộ môn/nhóm (để trống = dùng mức trên). Chọn thuế VAT cho từng loại dòng, bộ môn, nhóm.
+2. **Chi phí**: thêm chi phí trực tiếp ngoài BOQ (máy thi công, vận chuyển, thuê ngoài… – toàn dự án hoặc một bộ môn) và chi phí gián tiếp (khảo sát, thiết kế, quản lý dự án, giám sát, đi lại, lưu trú…), theo số tiền hoặc %. Xóa phải xác nhận.
+3. **Chi tiết dòng**: giá vốn, chi phí phân bổ, giá thành, margin áp dụng (và nguồn), đơn giá bán, lợi nhuận, margin thực tế, VAT. Bút chì: nhập tay đơn giá bán (bắt buộc lý do) hoặc VAT riêng cho dòng. Dòng đỏ = margin thấp hơn mục tiêu, dòng vàng = chưa đủ dữ liệu (không tính).
+4. **Báo cáo lợi nhuận**: theo bộ môn, nhóm, loại chi phí, nhà cung cấp – giá thành, tỷ trọng, giá bán, lợi nhuận, margin. Báo cáo nội bộ, không gửi khách.
+5. **Bản khách hàng**: hạng mục, số lượng, đơn giá bán, thành tiền, thuế, tổng – không có giá vốn, chi phí, lợi nhuận.
+6. **Phiên bản & duyệt**: **Lưu phiên bản** (R1, R2… không sửa/xóa được). **Duyệt** chỉ được với phiên bản mới nhất khi không còn thay đổi chưa lưu (kể cả BOQ), không còn dòng thiếu dữ liệu, thiếu thuế. **Không duyệt** phải ghi lý do. Sửa bất kỳ cấu hình nào sau khi duyệt → dự toán quay về Nháp.
+
+Menu **Dự toán** liệt kê dự toán mọi dự án; **Phân tích lợi nhuận** so sánh margin thực tế với mục tiêu giữa các dự án. **Tổng quan** hiển thị tổng giá trị dự toán, giá thành, lợi nhuận, margin bình quân và dự án vượt ngân sách theo phiên bản dự toán đã lưu gần nhất.
+
 ## 10. Cài đặt hệ thống
-Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu.
+Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu. Khai báo **thuế suất VAT** (mã, tên, loại: có thuế suất / 0% / không chịu thuế). Thuế suất đã dùng trong dự toán không đổi được tỷ lệ – tạo mã mới và ngừng dùng mã cũ.
