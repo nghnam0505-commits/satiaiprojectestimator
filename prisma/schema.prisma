@@ -187,6 +187,7 @@ model Project {
   statusHistory ProjectStatusHistory[]
   documents     ProjectDocument[]
   boqSheets     BoqSheet[]
+  estimates     Estimate[]
 
   @@index([status])
   @@index([customerId])
@@ -647,7 +648,8 @@ model Discipline {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  categories BoqCategory[]
+  categories   BoqCategory[]
+  projectCosts ProjectCost[]
 
   @@map("disciplines")
 }
@@ -764,6 +766,8 @@ model BoqItem {
   costAmount      Decimal?       @map("cost_amount") @db.Decimal(22, 0)
   costSource      BoqCostSource  @default(NONE) @map("cost_source")
   supplierQuoteId String?        @map("supplier_quote_id") @db.Uuid
+  /// Định mức đã xác nhận dùng cho công thức "Số điểm × Định mức" (Sprint 4)
+  normId          String?        @map("norm_id") @db.Uuid
   costNote        String?        @map("cost_note") @db.VarChar(500)
   sourceType      BoqSourceType  @default(MANUAL) @map("source_type")
   note            String?
@@ -777,11 +781,13 @@ model BoqItem {
   updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt       DateTime?      @map("deleted_at") @db.Timestamptz(6)
 
-  sheet     BoqSheet        @relation(fields: [sheetId], references: [id], onDelete: Cascade)
-  category  BoqCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  material  Material?       @relation(fields: [materialId], references: [id], onDelete: Restrict)
-  sources   BoqItemSource[]
-  approvals BoqApproval[]
+  sheet         BoqSheet               @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  category      BoqCategory            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  material      Material?              @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  norm          Norm?                  @relation(fields: [normId], references: [id], onDelete: Restrict)
+  sources       BoqItemSource[]
+  estimateLines EstimateLineOverride[]
+  approvals     BoqApproval[]
 
   @@unique([sheetId, code])
   @@index([categoryId])
@@ -845,4 +851,298 @@ model BoqRevision {
 
   @@unique([sheetId, revisionNo])
   @@map("boq_revisions")
+}
+
+// ───────────────────────── Sprint 4: Định mức, thuế suất, dự toán & lợi nhuận ─────────────────────────
+
+enum NormType {
+  MATERIAL
+  LABOR
+  CONSUMABLE
+  WASTE
+  CONSTRUCTION
+}
+
+/// Thư viện định mức (Phần 5.4). Sửa = tạo phiên bản mới, không ghi đè phiên bản cũ.
+model Norm {
+  id              String    @id @default(uuid()) @db.Uuid
+  code            String    @db.VarChar(40)
+  version         Int       @default(1)
+  name            String    @db.VarChar(255)
+  normType        NormType  @map("norm_type")
+  /// Giá trị định mức trên 1 đơn vị cơ sở (vd. 35 m cáp / 1 điểm)
+  value           Decimal   @db.Decimal(18, 6)
+  /// Đơn vị kết quả (vd. "m")
+  unit            String    @db.VarChar(50)
+  /// Đơn vị cơ sở (vd. "điểm")
+  baseUnit        String    @map("base_unit") @db.VarChar(50)
+  scope           String?
+  referenceSource String?   @map("reference_source")
+  /// Người xác nhận – định mức chưa xác nhận không dùng được trong BOQ
+  confirmedBy     String?   @map("confirmed_by") @db.VarChar(150)
+  confirmedAt     DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  isActive        Boolean   @default(true) @map("is_active")
+  note            String?
+  createdBy       String?   @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  boqItems BoqItem[]
+
+  @@unique([code, version])
+  @@map("norms")
+}
+
+enum TaxKind {
+  /// Thuế suất > 0 do người dùng nhập
+  STANDARD
+  /// Thuế suất 0%
+  ZERO
+  /// Không chịu thuế GTGT
+  EXEMPT
+}
+
+/// Danh mục thuế suất VAT – KHÔNG seed sẵn; người dùng tự khai báo theo quy định hiện hành.
+model TaxRate {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(150)
+  kind      TaxKind
+  /// Tỷ lệ 0..1. Null khi không chịu thuế.
+  rate      Decimal? @db.Decimal(7, 6)
+  isActive  Boolean  @default(true) @map("is_active")
+  note      String?
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  rules         TaxRule[]
+  lineOverrides EstimateLineOverride[]
+
+  @@map("tax_rates")
+}
+
+enum EstimateStatus {
+  DRAFT
+  INTERNAL_APPROVED
+}
+
+enum ContingencyMode {
+  NONE
+  AMOUNT
+  RATE
+}
+
+enum ContingencyBase {
+  DIRECT
+  DIRECT_AND_INDIRECT
+}
+
+/// Dự toán nội bộ của dự án: cấu hình lợi nhuận, chiết khấu, dự phòng (profit/discount/contingency settings)
+model Estimate {
+  id                 String           @id @default(uuid()) @db.Uuid
+  projectId          String           @map("project_id") @db.Uuid
+  /// Margin mục tiêu – không có giá trị mặc định
+  targetMargin       Decimal?         @map("target_margin") @db.Decimal(7, 6)
+  discountRate       Decimal?         @map("discount_rate") @db.Decimal(7, 6)
+  discountAmount     Decimal?         @map("discount_amount") @db.Decimal(20, 0)
+  contingencyMode    ContingencyMode  @default(NONE) @map("contingency_mode")
+  contingencyRate    Decimal?         @map("contingency_rate") @db.Decimal(7, 6)
+  contingencyAmount  Decimal?         @map("contingency_amount") @db.Decimal(20, 0)
+  contingencyBase    ContingencyBase? @map("contingency_base")
+  contingencyNote    String?          @map("contingency_note")
+  note               String?
+  status             EstimateStatus   @default(DRAFT)
+  approvedRevisionNo Int?             @map("approved_revision_no")
+  /// Khóa lạc quan: tăng mỗi lần cấu hình dự toán thay đổi
+  version            Int              @default(1)
+  currentRevisionNo  Int              @default(0) @map("current_revision_no")
+  createdBy          String?          @map("created_by") @db.Uuid
+  updatedBy          String?          @map("updated_by") @db.Uuid
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project       Project                @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  costs         ProjectCost[]
+  marginRules   MarginRule[]
+  taxRules      TaxRule[]
+  lineOverrides EstimateLineOverride[]
+  revisions     EstimateRevision[]
+  approvals     EstimateApproval[]
+
+  @@unique([projectId])
+  @@map("estimates")
+}
+
+enum ProjectCostKind {
+  DIRECT
+  INDIRECT
+}
+
+enum ProjectCostCategory {
+  // Trực tiếp ngoài BOQ
+  MACHINERY
+  DIRECT_TRANSPORT
+  SUBCONTRACT
+  OTHER_DIRECT
+  // Gián tiếp
+  SURVEY
+  DESIGN
+  PROJECT_MANAGEMENT
+  SUPERVISION
+  TRAVEL
+  ACCOMMODATION
+  SITE_OFFICE
+  SAFETY
+  ACCEPTANCE
+  WARRANTY
+  OTHER_INDIRECT
+}
+
+enum CostMode {
+  AMOUNT
+  RATE
+}
+
+enum CostRateBase {
+  BOQ_DIRECT
+  DIRECT_TOTAL
+}
+
+/// Chi phí trực tiếp ngoài BOQ và chi phí gián tiếp của dự án
+model ProjectCost {
+  id           String              @id @default(uuid()) @db.Uuid
+  estimateId   String              @map("estimate_id") @db.Uuid
+  kind         ProjectCostKind
+  category     ProjectCostCategory
+  name         String              @db.VarChar(255)
+  /// Chỉ phân bổ cho bộ môn này (trống = toàn dự án)
+  disciplineId String?             @map("discipline_id") @db.Uuid
+  mode         CostMode
+  amount       Decimal?            @db.Decimal(20, 0)
+  rate         Decimal?            @db.Decimal(7, 6)
+  base         CostRateBase?
+  note         String?
+  sortOrder    Int                 @default(0) @map("sort_order")
+  createdBy    String?             @map("created_by") @db.Uuid
+  updatedBy    String?             @map("updated_by") @db.Uuid
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?           @map("deleted_at") @db.Timestamptz(6)
+
+  estimate   Estimate    @relation(fields: [estimateId], references: [id], onDelete: Restrict)
+  discipline Discipline? @relation(fields: [disciplineId], references: [id], onDelete: Restrict)
+
+  @@index([estimateId])
+  @@map("project_costs")
+}
+
+enum MarginScope {
+  DISCIPLINE
+  CATEGORY
+}
+
+/// Margin riêng theo bộ môn / nhóm hạng mục
+model MarginRule {
+  id         String      @id @default(uuid()) @db.Uuid
+  estimateId String      @map("estimate_id") @db.Uuid
+  scope      MarginScope
+  /// id bộ môn hoặc id nhóm BOQ
+  targetId   String      @map("target_id") @db.Uuid
+  margin     Decimal     @db.Decimal(7, 6)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Restrict)
+
+  @@unique([estimateId, scope, targetId])
+  @@map("margin_rules")
+}
+
+enum TaxRuleScope {
+  ITEM_TYPE
+  DISCIPLINE
+  CATEGORY
+}
+
+/// Thuế suất theo loại dòng (vật tư/dịch vụ...), bộ môn hoặc nhóm. Dòng có thể ghi đè riêng.
+model TaxRule {
+  id         String       @id @default(uuid()) @db.Uuid
+  estimateId String       @map("estimate_id") @db.Uuid
+  scope      TaxRuleScope
+  /// Mã loại dòng (MATERIAL, SERVICE...) hoặc id bộ môn / nhóm
+  targetKey  String       @map("target_key") @db.VarChar(60)
+  taxRateId  String       @map("tax_rate_id") @db.Uuid
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Restrict)
+  taxRate  TaxRate  @relation(fields: [taxRateId], references: [id], onDelete: Restrict)
+
+  @@unique([estimateId, scope, targetKey])
+  @@map("estimate_tax_rules")
+}
+
+/// Ghi đè theo dòng: đơn giá bán nhập tay, thuế suất riêng (estimate_items)
+model EstimateLineOverride {
+  id            String   @id @default(uuid()) @db.Uuid
+  estimateId    String   @map("estimate_id") @db.Uuid
+  boqItemId     String   @map("boq_item_id") @db.Uuid
+  unitSellPrice Decimal? @map("unit_sell_price") @db.Decimal(20, 0)
+  taxRateId     String?  @map("tax_rate_id") @db.Uuid
+  note          String?
+  updatedBy     String?  @map("updated_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Restrict)
+  boqItem  BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: Restrict)
+  taxRate  TaxRate? @relation(fields: [taxRateId], references: [id], onDelete: Restrict)
+
+  @@unique([estimateId, boqItemId])
+  @@map("estimate_items")
+}
+
+/// Phiên bản dự toán – snapshot bất biến (trigger chặn UPDATE/DELETE). Không xóa lịch sử dự toán.
+model EstimateRevision {
+  id            String   @id @default(uuid()) @db.Uuid
+  estimateId    String   @map("estimate_id") @db.Uuid
+  revisionNo    Int      @map("revision_no")
+  note          String?
+  boqRevisionNo Int?     @map("boq_revision_no")
+  /// estimates.version và boq_sheets.version tại thời điểm lưu – để biết có thay đổi chưa lưu phiên bản
+  estimateVersion Int    @map("estimate_version")
+  boqVersion      Int?   @map("boq_version")
+  snapshot      Json
+  totalCost     Decimal  @map("total_cost") @db.Decimal(22, 0)
+  sellingPrice  Decimal  @map("selling_price") @db.Decimal(22, 0)
+  profit        Decimal  @db.Decimal(22, 0)
+  actualMargin  Decimal? @map("actual_margin") @db.Decimal(9, 6)
+  targetMargin  Decimal? @map("target_margin") @db.Decimal(7, 6)
+  vatTotal      Decimal  @map("vat_total") @db.Decimal(22, 0)
+  totalPayment  Decimal  @map("total_payment") @db.Decimal(22, 0)
+  createdBy     String?  @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  estimate  Estimate           @relation(fields: [estimateId], references: [id], onDelete: Restrict)
+  approvals EstimateApproval[]
+
+  @@unique([estimateId, revisionNo])
+  @@map("estimate_revisions")
+}
+
+/// Duyệt nội bộ / từ chối một phiên bản dự toán (chỉ ghi thêm)
+model EstimateApproval {
+  id         String   @id @default(uuid()) @db.Uuid
+  estimateId String   @map("estimate_id") @db.Uuid
+  revisionId String   @map("revision_id") @db.Uuid
+  action     String   @db.VarChar(20)
+  note       String?
+  createdBy  String?  @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  estimate Estimate         @relation(fields: [estimateId], references: [id], onDelete: Restrict)
+  revision EstimateRevision @relation(fields: [revisionId], references: [id], onDelete: Restrict)
+
+  @@map("estimate_approvals")
 }

@@ -75,3 +75,18 @@ Ví dụ (đã kiểm thử): giá 10.800.000 đã gồm VAT 8%, vận chuyển 
 - Tổng nhóm / bộ môn / BOQ = tổng các dòng có thành tiền; số dòng thiếu dữ liệu được đếm riêng (`incompleteLines`) để người dùng biết tổng chưa đầy đủ.
 - Đơn giá vốn “theo thư viện” = `unit_cost` của báo giá NCC còn hiệu lực mới nhất (đã quy đổi theo cơ sở giá vốn ở trên). Không bao giờ dùng giá thị trường, giá đã thầu, giá bán làm giá vốn.
 
+
+## Dự toán nội bộ (Sprint 4 – `computeEstimate`)
+
+`packages/calculation-engine/src/estimate.ts`. Mọi phép tính bằng Decimal; tiền làm tròn đến đồng (ROUND_HALF_UP), tỷ lệ 6 chữ số.
+
+1. **Dòng tham gia**: dòng BOQ có khối lượng và thành tiền giá vốn. Dòng thiếu dữ liệu bị loại và cảnh báo `INCOMPLETE_LINES`.
+2. **Chi phí**: giá vốn BOQ (D₀) + chi phí trực tiếp ngoài BOQ (số tiền hoặc % × D₀) = tổng trực tiếp (D). Gián tiếp (I) = số tiền hoặc % × D₀ hoặc % × D. Dự phòng (R) = % × D, % × (D + I) hoặc số tiền – chỉ khi người dùng bật và ghi cơ sở. **C = D + I + R**.
+3. **Phân bổ**: phần chi phí ngoài giá vốn BOQ được phân bổ vào từng dòng theo tỷ trọng giá vốn (phương pháp phần dư lớn nhất ⇒ tổng phân bổ khớp tuyệt đối đến đồng). Chi phí trực tiếp gắn bộ môn chỉ phân bổ cho dòng thuộc bộ môn đó (bộ môn không có dòng → phân bổ chung + cảnh báo).
+4. **Giá bán dòng**: margin áp dụng theo thứ tự nhóm → bộ môn → dự án; đơn giá bán = làm tròn(giá thành dòng / SL / (1 − M)); thành tiền = SL × đơn giá. Đơn giá nhập tay thay thế công thức (bắt buộc lý do). Không có margin → dòng không có giá bán, cảnh báo `NO_MARGIN`, không lưu được phiên bản.
+5. **Chiết khấu**: % trên tổng giá bán, rồi trừ số tiền giảm giá; không vượt tổng giá bán. Phân bổ chiết khấu vào dòng theo giá bán.
+6. **Lợi nhuận** = giá bán sau chiết khấu − C; margin thực tế = lợi nhuận / giá bán. Cảnh báo khi thấp hơn mục tiêu (dự án, nhóm, dòng – sai số 0,05%), lợi nhuận âm.
+7. **VAT**: thuế suất của dòng theo thứ tự ghi đè dòng → nhóm → bộ môn → loại dòng. VAT = làm tròn(Σ giá bán sau chiết khấu của nhóm thuế × thuế suất) cho từng thuế suất. Dòng chưa có thuế → `TAX_NOT_CONFIGURED`, tổng VAT ghi “chưa đủ”.
+8. **Tổng thanh toán** = giá bán sau chiết khấu + VAT. Vượt ngân sách khi tổng thanh toán > ngân sách dự kiến.
+
+Ví dụ 17.4/17.5: 500 tr + 100 tr + 20 tr + 30 tr + 10 tr = 660 tr; M = 20% ⇒ 825 tr, lợi nhuận 165 tr. Đơn giá làm tròn đồng có thể khiến margin thực tế lệch mục tiêu vài phần nghìn – hệ thống cảnh báo, không tự điều chỉnh.

@@ -34,8 +34,8 @@ S8 Hoàn thiện: backup/restore, đăng nhập & phân quyền, đóng gói cà
 | **S0** | Khảo sát môi trường, monorepo, Docker Compose, Prisma + PostgreSQL, tài liệu kiến trúc, engine tính toán nền | Skeleton, README, Compose, DB connection | **Hoàn thành** |
 | **S1** | Dashboard, CRUD dự án (mã tự sinh, tìm kiếm, lọc, phân trang), khách hàng + người liên hệ, quản lý tài liệu (phiên bản, checksum, tải xuống, xóa mềm), trạng thái dự án + lịch sử, audit log; phân tích cấu trúc Excel (chuẩn bị S2) | CRUD dự án, dữ liệu thật, upload file | **Hoàn thành** |
 | S2 | Danh mục vật tư, đơn vị, nhà cung cấp, báo giá NCC, lịch sử giá (chỉ thêm), **IMPORT SATIGROUP ESTIMATE**: chọn sheet, dòng tiêu đề, mapping cột, preview, kiểm tra lỗi, phát hiện trùng mã, xác nhận | Material DB, Import Excel | **Hoàn thành** (PR #1) |
-| S3 | BOQ: cây bộ môn/nhóm/hạng mục, bảng dạng Excel (sửa nhanh, copy/paste, khóa dòng duyệt), công thức khối lượng, giá vốn từ thư viện, revision, nguồn gốc | BOQ + test tính toán | **Hoàn thành** (thư viện định mức 5.4 chuyển sang S4; xuất Excel ở S5) |
-| S4 | Chi phí trực tiếp/gián tiếp/dự phòng theo dự án, Margin tổng/bộ môn/nhóm/dòng, chiết khấu, VAT cấu hình, cảnh báo margin, báo cáo lợi nhuận | Dự toán nội bộ | Tiếp theo |
+| S3 | BOQ: cây bộ môn/nhóm/hạng mục, bảng dạng Excel (sửa nhanh, copy/paste, khóa dòng duyệt), công thức khối lượng, giá vốn từ thư viện, revision, nguồn gốc | BOQ + test tính toán | **Hoàn thành** (PR #2) |
+| S4 | Chi phí trực tiếp/gián tiếp/dự phòng theo dự án, Margin tổng/bộ môn/nhóm/dòng, chiết khấu, VAT cấu hình, cảnh báo margin, báo cáo lợi nhuận | Dự toán nội bộ | **Hoàn thành** (kèm thư viện định mức 5.4; đơn giá nhân công ở S5) |
 | S5 | Xuất XLSX/DOCX/PDF, template SatiGroup (bảng hiện tại + phần giá thành/lợi nhuận), báo giá khách hàng (không giá vốn), cấu hình logo/công ty | Bộ hồ sơ đầu ra | |
 | S6 | AI Provider Manager (Gemini, Groq, Ollama, OpenAI), API Key mã hóa, chọn model + dự phòng, AI chat theo dự án, phân tích văn bản/PDF/ảnh, đề xuất BOQ ở trạng thái chờ duyệt, theo dõi token | AI chạy với provider thật | |
 | S7 | DXF parser (ezdxf), chuyển DWG (ODA), layer/block/dimension, bản đồ tham chiếu khối lượng | Báo cáo khả năng & giới hạn CAD | |
@@ -54,3 +54,4 @@ Backend + Frontend + Database migration + Validation + Error handling + Test (un
 5. Ma trận chuyển trạng thái (xem ARCHITECTURE.md §6) là đề xuất, có thể điều chỉnh theo quy trình thực tế của SatiGroup.
 6. Trong file Excel mẫu, nhóm cột không có tiêu đề nhóm (F/G ở sheet "21.10") **không** được tự coi là giá bán; nhóm "GIÁ GỐC" (sheet "Fix-22.8 (2)") chưa rõ nghĩa ⇒ bắt buộc người dùng xác định khi import.
 7. File Excel do người dùng tải lên được giữ nguyên (không sửa file gốc); file mẫu của SatiGroup không được đưa vào repository.
+8. Dự toán (S4): chi phí ngoài BOQ phân bổ vào dòng theo tỷ trọng giá vốn; đơn giá bán làm tròn đến đồng; vượt ngân sách so sánh tổng thanh toán **gồm VAT** với ngân sách dự kiến; dashboard tài chính dùng phiên bản dự toán đã lưu gần nhất của mỗi dự án; thứ tự ưu tiên VAT: dòng → nhóm → bộ môn → loại dòng. Không seed thuế suất, định mức, tỷ lệ chi phí.

@@ -1,6 +1,6 @@
 # Trạng thái dự án – SATI AI Project Estimator
 
-Cập nhật: 29/11/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 3 đã xong (chờ review PR), chuẩn bị Sprint 4**
+Cập nhật: 01/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 4 đã xong (chờ review PR), chuẩn bị Sprint 5**
 
 ## 1. Module đã hoàn thành (đã kiểm thử)
 
@@ -25,23 +25,30 @@ Cập nhật: 29/11/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Spri
 | Sprint 3 – Bảng BOQ kiểu Excel | Nhóm theo bộ môn → nhóm, tổng nhóm/bộ môn/toàn BOQ tự động; sửa nhanh tại ô (Tên, ĐVT, KL, Đơn giá, Ghi chú) với Enter/Tab/Esc; chống ghi đè khi 2 nơi cùng sửa; dán nhiều dòng từ Excel (xem trước, báo lỗi ô #REF!); sao chép dòng ra Excel; chọn nhiều dòng; lọc (bộ môn, trạng thái, thiếu dữ liệu, từ khóa), sắp xếp; thu gọn nhóm; xóa mềm có hộp xác nhận | 4 unit (dán/sao chép) + UI |
 | Sprint 3 – Duyệt, khóa, phiên bản, truy vết | Duyệt & khóa dòng (không duyệt dòng chưa có KL), mở khóa bắt buộc lý do, lịch sử duyệt; lưu phiên bản R1, R2… là bản chụp cố định (trigger PostgreSQL chặn sửa/xóa), xem lại nội dung phiên bản; truy vết từng dòng: nguồn (bản vẽ / file Excel + sheet + số dòng + phiên bản tài liệu), cách tính, nguồn giá, nhật ký thay đổi | e2e + UI |
 | Sprint 3 – BOQ từ import Excel | Chuyển phiên import đã xác nhận thành dòng BOQ: nhóm theo STT nhóm trong file, KL từ file (bỏ ô lỗi), giá vốn từ báo giá thư viện khi cùng ĐVT, dòng #REF!/bỏ qua không vào BOQ, chặn chuyển trùng | e2e (file mẫu) + UI |
+| Sprint 4 – Thư viện định mức (5.4) | Định mức vật tư/nhân công/vật tư phụ/hao hụt/thi công: mã, giá trị, đơn vị, phạm vi, nguồn tham chiếu; mỗi thay đổi tạo phiên bản mới (bản cũ ngừng dùng, không ghi đè); phải có người xác nhận mới dùng được; dòng BOQ “Số điểm × Định mức” chọn định mức từ thư viện | e2e + UI |
+| Sprint 4 – Thuế suất VAT | Danh mục thuế suất do người dùng khai báo (có thuế suất / 0% / không chịu thuế) – không có thuế suất sẵn; thuế suất đã dùng không đổi được tỷ lệ | e2e + UI |
+| Sprint 4 – Chi phí dự án (Module 08) | Chi phí trực tiếp ngoài BOQ (máy thi công, vận chuyển, thuê ngoài…; toàn dự án hoặc theo bộ môn), gián tiếp (khảo sát, thiết kế, QLDA, giám sát, đi lại, lưu trú, VP công trường, bảo hộ, nghiệm thu, bảo hành…) theo số tiền hoặc %; dự phòng theo % hoặc số tiền, bắt buộc ghi cơ sở, cảnh báo tính trùng với hệ số hao hụt đã có trong BOQ; xóa có xác nhận (xóa mềm) | 16 unit (engine) + e2e + UI |
+| Sprint 4 – Lợi nhuận & giá bán (Module 09) | S = C/(1−M) theo margin dự án / bộ môn / nhóm (ưu tiên nhóm → bộ môn → dự án), đơn giá bán nhập tay theo dòng (bắt buộc lý do), chiết khấu % và giảm giá toàn dự án; margin ≥ 100% bị chặn; cảnh báo margin thực tế < mục tiêu (dự án, nhóm, dòng), lợi nhuận âm, vượt ngân sách | unit + e2e (ví dụ 17.4/17.5) + UI |
+| Sprint 4 – VAT đầu ra | Cấu hình theo loại dòng, bộ môn, nhóm, từng dòng; tổng VAT theo từng thuế suất; dòng chưa có thuế được cảnh báo, không tự gán | e2e + UI |
+| Sprint 4 – Dự toán nội bộ, báo cáo | Dự toán nội bộ (bảo mật) tách khỏi bản khách hàng; bản khách hàng chỉ có hạng mục, SL, đơn giá bán, thành tiền, thuế, tổng – kiểm tra tự động không chứa giá vốn/lợi nhuận/margin; báo cáo lợi nhuận theo bộ môn, nhóm, loại chi phí, nhà cung cấp (tỷ trọng giá thành); danh sách dự toán; trang phân tích lợi nhuận | e2e + UI |
+| Sprint 4 – Phiên bản & duyệt dự toán | Lưu R1, R2… (bản chụp cố định, trigger chặn sửa/xóa); chỉ duyệt phiên bản mới nhất, khi không có thay đổi chưa lưu (kể cả BOQ thay đổi) và không còn dòng thiếu dữ liệu/thuế/margin; không duyệt phải ghi lý do; sửa sau khi duyệt → về Nháp | e2e + UI |
+| Dashboard – tài chính | Tổng giá trị dự toán, tổng giá thành, lợi nhuận dự kiến, margin bình quân, danh sách dự án vượt ngân sách – lấy từ phiên bản dự toán đã lưu gần nhất của từng dự án | e2e + UI |
 | Audit trail | Ghi before/after cho tạo/sửa/xóa/đổi trạng thái/tải tài liệu, xem trên trang dự án | Integration |
 
 ## 2. Module đang thực hiện
 
-Không có. Sprint 2 (PR #1, nhánh `sprint-2-material-database`) và Sprint 3 (nhánh `sprint-3-boq`, xây trên Sprint 2) chờ review và merge vào `main`.
+Không có. Sprint 2 (PR #1), Sprint 3 (PR #2, xây trên S2) và Sprint 4 (nhánh `sprint-4-estimate`, xây trên S3) chờ review và merge vào `main` theo thứ tự.
 
 ## 3. Module chưa thực hiện
 
 | Module | Sprint dự kiến |
 |---|---|
-| Thư viện định mức (5.4: m cáp/điểm, ống/m cáp, phụ kiện/thiết bị, công/điểm…) – Sprint 3 mới có công thức “Số điểm × Định mức” nhập tay | S4 |
+| Gợi ý khối lượng phụ tự động từ định mức (ống/m cáp, phụ kiện/thiết bị…) – hiện chọn định mức cho từng dòng | S5–S6 |
+| Thư viện đơn giá nhân công (`labor_rates`) – hiện nhân công là dòng BOQ loại “Nhân công” | S5 |
 | Xuất BOQ ra Excel theo mẫu (hiện có “Sao chép” ra TSV để dán vào Excel) | S5 |
-| Module 08/09 – Cost & Profit Engine (giao diện, lưu cấu hình theo dự án, báo cáo) – engine tính đã có | S4 |
 | Module 12 – Xuất XLSX/DOCX/PDF, báo giá khách hàng, template SatiGroup | S5 |
 | Module 03, 05, 10, 11 – AI Assistant, AI Design, AI Estimation, AI Provider Manager | S6 |
 | Module 04 – PDF/ảnh/OCR, DXF/DWG | S6–S7 |
-| Dashboard – chỉ số tài chính & cảnh báo vượt ngân sách | S3–S4 (hiện hiển thị "—" kèm lý do, không số giả) |
 | Đăng nhập, kiểm tra quyền backend (gồm quyền thêm/sửa/xóa/duyệt dòng BOQ theo vai trò), backup/restore, đóng gói cài đặt | S8 |
 
 ## 4. Lỗi / hạn chế còn tồn tại
@@ -60,14 +67,17 @@ Không có. Sprint 2 (PR #1, nhánh `sprint-2-material-database`) và Sprint 3 (
 8. BOQ – sửa nhanh: gõ quá nhanh liên tiếp trên CÙNG một dòng trước khi lần lưu trước xong có thể nhận thông báo “Dòng đã được sửa ở nơi khác” (do khóa chống ghi đè) – tải lại tự động, nhập lại ô đó.
 9. BOQ – dán từ Excel: số được hiểu theo kiểu Việt Nam (1.234,5). Số “1.100” được hiểu là một nghìn một trăm; bảng xem trước luôn hiển thị lại số đã hiểu để kiểm tra trước khi thêm.
 10. BOQ – mỗi dự án một bảng BOQ (nhiều phiên bản). Chưa có chuyển dòng giữa các nhóm bằng kéo-thả (dùng “Sửa đầy đủ” để đổi nhóm).
-11. Docker image chưa được build lại cho Sprint 2–3 trong môi trường này (đã kiểm thử bằng chạy trực tiếp Node/Python + PostgreSQL 16).
+11. Docker image chưa được build lại cho Sprint 2–4 trong môi trường này (đã kiểm thử bằng chạy trực tiếp Node/Python + PostgreSQL 16).
+12. Dự toán: chi phí ngoài BOQ được phân bổ vào dòng theo tỷ trọng giá vốn trực tiếp (giả định – có thể đổi sang phân bổ theo giá trị khác nếu SatiGroup yêu cầu).
+13. Dự toán: đơn giá bán làm tròn đến đồng, thành tiền = SL × đơn giá ⇒ margin thực tế có thể lệch mục tiêu vài phần nghìn (vd. 19,97% so với 20%) và được cảnh báo. Có thể nhập tay đơn giá để làm tròn theo ý muốn.
+14. Vượt ngân sách so sánh **tổng thanh toán gồm VAT** với ngân sách dự kiến của dự án (giả định – ngân sách khách hàng thường gồm VAT).
+15. Báo giá khách hàng chính thức (xuất file, mẫu SatiGroup, phiên bản phát hành) ở Sprint 5; Sprint 4 có bản xem trước “Bản khách hàng”.
 
-## 5. Công việc tiếp theo (Sprint 4 – Dự toán & Lợi nhuận)
+## 5. Công việc tiếp theo (Sprint 5 – Xuất hồ sơ & Báo giá)
 
-1. Thư viện định mức (5.4) và gợi ý khối lượng phụ (cáp/điểm, ống/cáp…) – người dùng xác nhận.
-2. Dự toán nội bộ từ BOQ đã duyệt: chi phí trực tiếp, gián tiếp, dự phòng (cấu hình theo dự án, không mặc định).
-3. Giao diện Margin S = C/(1−M), VAT cấu hình theo dòng/nhóm, cảnh báo margin thấp – dùng engine đã có.
-4. Dashboard: tổng giá vốn/doanh thu dự kiến, cảnh báo vượt ngân sách.
+1. Báo giá khách hàng từ phiên bản dự toán đã duyệt (không giá vốn), phiên bản phát hành bất biến.
+2. Xuất XLSX/DOCX/PDF theo mẫu SatiGroup (BOQ, dự toán nội bộ, báo giá), cấu hình logo/thông tin công ty.
+3. Báo cáo nội bộ và báo cáo khách hàng tách biệt; thư viện đơn giá nhân công.
 
 ## 6. Tiêu chí nghiệm thu Phase 1 chưa đạt (Phần 21)
 
@@ -78,11 +88,12 @@ Không có. Sprint 2 (PR #1, nhánh `sprint-2-material-database`) và Sprint 3 (
 | 3 | Tạo và quản lý dự án | **Đạt** |
 | 4 | Nhập file Excel | **Đạt** (import SatiGroup Estimate S2, chuyển thành BOQ S3) |
 | 5–7 | Thư viện vật tư, giá vốn, BOQ | **Đạt** (S2–S3) |
-| 8–12 | Chi phí, Margin, VAT, dự toán nội bộ, báo giá | Chưa (engine Margin/VAT đã kiểm thử, chưa có giao diện) |
+| 8–11 | Chi phí, Margin, VAT, dự toán nội bộ | **Đạt** (S4) |
+| 12 | Báo giá khách hàng | Một phần (bản xem trước không giá vốn ở S4; xuất file ở S5) |
 | 13 | Xuất Excel/Word/PDF | Chưa |
 | 14–15 | AI Provider Manager, provider thật | Chưa |
 | 16 | Quản lý file dự án | **Đạt** |
 | 17 | Backup/restore | Chưa |
 | 18 | Hướng dẫn cài đặt | **Đạt** (bản Sprint 1) |
-| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S3 |
-| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S3 |
+| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S4 |
+| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S4 |
