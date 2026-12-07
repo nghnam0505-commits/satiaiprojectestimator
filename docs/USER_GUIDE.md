@@ -108,5 +108,16 @@ Chuẩn bị: khai báo thuế suất ở **Cài đặt hệ thống → Thuế 
 
 Menu **Dự toán** liệt kê dự toán mọi dự án; **Phân tích lợi nhuận** so sánh margin thực tế với mục tiêu giữa các dự án. **Tổng quan** hiển thị tổng giá trị dự toán, giá thành, lợi nhuận, margin bình quân và dự án vượt ngân sách theo phiên bản dự toán đã lưu gần nhất.
 
+## 9d. Xuất file và báo giá khách hàng
+**Chuẩn bị**: Cài đặt hệ thống → **Thông tin doanh nghiệp**: nhập địa chỉ, MST, điện thoại, email, tài khoản, người ký báo giá; tải logo (PNG/JPEG ≤ 2 MB). Thông tin này in trên đầu mọi file xuất.
+
+1. **Xuất BOQ** (trang BOQ, nút Excel / Word / PDF): tài liệu nội bộ có giá vốn, đóng dấu “TÀI LIỆU NỘI BỘ”.
+2. **Xuất dự toán nội bộ** (Dự toán → tab Phiên bản & duyệt → thẻ “Xuất file và lập báo giá”): chọn phiên bản đã lưu → Excel / Word / PDF. Gồm chi tiết dòng, tổng hợp chi phí, theo bộ môn, loại chi phí, nhà cung cấp. **Không gửi khách hàng.**
+3. **Lập báo giá**: chọn phiên bản **đã duyệt** → **Tạo báo giá từ R…**. Giá, thuế, tổng lấy nguyên từ phiên bản dự toán (không sửa tay). Nhập Kính gửi, ngày, hiệu lực, điều khoản (không điền sẵn) → **Lưu**. “Xuất bản nháp” cho file có dấu BẢN NHÁP để xem trước.
+4. **Phát hành**: bấm **Phát hành L1** → xác nhận. Bản phát hành cố định, không sửa được; xuất file gửi khách ở bảng “Các bản đã phát hành”. Muốn thay đổi: **Sửa đổi** → chỉnh → **Phát hành L2** (L1 vẫn giữ nguyên). Đổi giá: sửa dự toán, lưu + duyệt phiên bản mới, rồi “Cập nhật giá từ dự toán”. **Hủy báo giá** phải ghi lý do.
+5. **Báo cáo**: menu Báo cáo liệt kê mọi file đã xuất, tách **Tài liệu nội bộ** (có giá vốn) và **Tài liệu gửi khách hàng**; tải lại file cũ bất kỳ lúc nào. Mỗi lần xuất tạo file mới, không ghi đè.
+
+Lưu ý: file Excel chứa số (không phải công thức); dấu phân cách hàng nghìn hiển thị theo cài đặt vùng của máy.
+
 ## 10. Cài đặt hệ thống
-Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu. Khai báo **thuế suất VAT** (mã, tên, loại: có thuế suất / 0% / không chịu thuế). Thuế suất đã dùng trong dự toán không đổi được tỷ lệ – tạo mã mới và ngừng dùng mã cũ.
+Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu. Nhập **thông tin doanh nghiệp** và logo (dùng cho file xuất). Khai báo **thuế suất VAT** (mã, tên, loại: có thuế suất / 0% / không chịu thuế). Thuế suất đã dùng trong dự toán không đổi được tỷ lệ – tạo mã mới và ngừng dùng mã cũ.

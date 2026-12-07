@@ -188,6 +188,8 @@ model Project {
   documents     ProjectDocument[]
   boqSheets     BoqSheet[]
   estimates     Estimate[]
+  quotations    Quotation[]
+  exportLogs    ExportLog[]
 
   @@index([status])
   @@index([customerId])
@@ -1105,27 +1107,28 @@ model EstimateLineOverride {
 
 /// Phiên bản dự toán – snapshot bất biến (trigger chặn UPDATE/DELETE). Không xóa lịch sử dự toán.
 model EstimateRevision {
-  id            String   @id @default(uuid()) @db.Uuid
-  estimateId    String   @map("estimate_id") @db.Uuid
-  revisionNo    Int      @map("revision_no")
-  note          String?
-  boqRevisionNo Int?     @map("boq_revision_no")
+  id              String   @id @default(uuid()) @db.Uuid
+  estimateId      String   @map("estimate_id") @db.Uuid
+  revisionNo      Int      @map("revision_no")
+  note            String?
+  boqRevisionNo   Int?     @map("boq_revision_no")
   /// estimates.version và boq_sheets.version tại thời điểm lưu – để biết có thay đổi chưa lưu phiên bản
-  estimateVersion Int    @map("estimate_version")
-  boqVersion      Int?   @map("boq_version")
-  snapshot      Json
-  totalCost     Decimal  @map("total_cost") @db.Decimal(22, 0)
-  sellingPrice  Decimal  @map("selling_price") @db.Decimal(22, 0)
-  profit        Decimal  @db.Decimal(22, 0)
-  actualMargin  Decimal? @map("actual_margin") @db.Decimal(9, 6)
-  targetMargin  Decimal? @map("target_margin") @db.Decimal(7, 6)
-  vatTotal      Decimal  @map("vat_total") @db.Decimal(22, 0)
-  totalPayment  Decimal  @map("total_payment") @db.Decimal(22, 0)
-  createdBy     String?  @map("created_by") @db.Uuid
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  estimateVersion Int      @map("estimate_version")
+  boqVersion      Int?     @map("boq_version")
+  snapshot        Json
+  totalCost       Decimal  @map("total_cost") @db.Decimal(22, 0)
+  sellingPrice    Decimal  @map("selling_price") @db.Decimal(22, 0)
+  profit          Decimal  @db.Decimal(22, 0)
+  actualMargin    Decimal? @map("actual_margin") @db.Decimal(9, 6)
+  targetMargin    Decimal? @map("target_margin") @db.Decimal(7, 6)
+  vatTotal        Decimal  @map("vat_total") @db.Decimal(22, 0)
+  totalPayment    Decimal  @map("total_payment") @db.Decimal(22, 0)
+  createdBy       String?  @map("created_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  estimate  Estimate           @relation(fields: [estimateId], references: [id], onDelete: Restrict)
-  approvals EstimateApproval[]
+  estimate   Estimate           @relation(fields: [estimateId], references: [id], onDelete: Restrict)
+  approvals  EstimateApproval[]
+  quotations Quotation[]
 
   @@unique([estimateId, revisionNo])
   @@map("estimate_revisions")
@@ -1145,4 +1148,138 @@ model EstimateApproval {
   revision EstimateRevision @relation(fields: [revisionId], references: [id], onDelete: Restrict)
 
   @@map("estimate_approvals")
+}
+
+// ───────────────────────── Sprint 5: Báo giá khách hàng & xuất hồ sơ ─────────────────────────
+
+enum QuotationStatus {
+  DRAFT
+  ISSUED
+  CANCELLED
+}
+
+/// Báo giá khách hàng – lập từ một phiên bản dự toán ĐÃ DUYỆT NỘI BỘ. Không có cột giá vốn / lợi nhuận.
+model Quotation {
+  id                 String          @id @default(uuid()) @db.Uuid
+  projectId          String          @map("project_id") @db.Uuid
+  code               String          @unique @db.VarChar(30)
+  estimateRevisionId String          @map("estimate_revision_id") @db.Uuid
+  estimateRevisionNo Int             @map("estimate_revision_no")
+  title              String          @db.VarChar(255)
+  recipientName      String?         @map("recipient_name") @db.VarChar(255)
+  recipientAddress   String?         @map("recipient_address")
+  attentionTo        String?         @map("attention_to") @db.VarChar(255)
+  quoteDate          DateTime        @map("quote_date") @db.Date
+  validityDays       Int?            @map("validity_days")
+  paymentTerms       String?         @map("payment_terms")
+  deliveryTerms      String?         @map("delivery_terms")
+  warrantyTerms      String?         @map("warranty_terms")
+  otherTerms         String?         @map("other_terms")
+  note               String?
+  status             QuotationStatus @default(DRAFT)
+  currentRevisionNo  Int             @default(0) @map("current_revision_no")
+  version            Int             @default(1)
+  /// Tổng tiền (sao chép từ phiên bản dự toán – không tính lại ở đây)
+  subtotal           Decimal         @db.Decimal(22, 0)
+  discount           Decimal         @db.Decimal(22, 0)
+  afterDiscount      Decimal         @map("after_discount") @db.Decimal(22, 0)
+  vatTotal           Decimal         @map("vat_total") @db.Decimal(22, 0)
+  totalPayment       Decimal         @map("total_payment") @db.Decimal(22, 0)
+  vatByRate          Json            @map("vat_by_rate")
+  issuedAt           DateTime?       @map("issued_at") @db.Timestamptz(6)
+  cancelledAt        DateTime?       @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason       String?         @map("cancel_reason")
+  createdBy          String?         @map("created_by") @db.Uuid
+  updatedBy          String?         @map("updated_by") @db.Uuid
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project          Project             @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  estimateRevision EstimateRevision    @relation(fields: [estimateRevisionId], references: [id], onDelete: Restrict)
+  items            QuotationItem[]
+  revisions        QuotationRevision[]
+
+  @@index([projectId])
+  @@index([status])
+  @@map("quotation_headers")
+}
+
+/// Dòng báo giá – CHỈ thông tin bán hàng (không giá vốn, chi phí, lợi nhuận, margin).
+model QuotationItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  quotationId    String   @map("quotation_id") @db.Uuid
+  sortOrder      Int      @map("sort_order")
+  disciplineName String   @map("discipline_name") @db.VarChar(150)
+  categoryName   String   @map("category_name") @db.VarChar(255)
+  code           String   @db.VarChar(30)
+  name           String
+  description    String?
+  brand          String?  @db.VarChar(150)
+  model          String?  @db.VarChar(150)
+  origin         String?  @db.VarChar(150)
+  unitName       String?  @map("unit_name") @db.VarChar(50)
+  quantity       Decimal  @db.Decimal(18, 4)
+  unitPrice      Decimal  @map("unit_price") @db.Decimal(20, 0)
+  amount         Decimal  @db.Decimal(22, 0)
+  taxCode        String?  @map("tax_code") @db.VarChar(30)
+  taxRate        Decimal? @map("tax_rate") @db.Decimal(7, 6)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId, sortOrder])
+  @@map("quotation_items")
+}
+
+/// Bản phát hành báo giá – snapshot bất biến (trigger chặn sửa/xóa).
+model QuotationRevision {
+  id           String   @id @default(uuid()) @db.Uuid
+  quotationId  String   @map("quotation_id") @db.Uuid
+  revisionNo   Int      @map("revision_no")
+  snapshot     Json
+  totalPayment Decimal  @map("total_payment") @db.Decimal(22, 0)
+  note         String?
+  issuedBy     String?  @map("issued_by") @db.Uuid
+  issuedAt     DateTime @default(now()) @map("issued_at") @db.Timestamptz(6)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+
+  @@unique([quotationId, revisionNo])
+  @@map("quotation_revisions")
+}
+
+enum ExportDocType {
+  BOQ
+  INTERNAL_ESTIMATE
+  QUOTATION
+}
+
+enum ExportFormat {
+  XLSX
+  DOCX
+  PDF
+}
+
+/// Lịch sử xuất file – mỗi lần xuất là một file mới, không ghi đè (trigger chặn sửa/xóa).
+model ExportLog {
+  id             String        @id @default(uuid()) @db.Uuid
+  projectId      String?       @map("project_id") @db.Uuid
+  docType        ExportDocType @map("doc_type")
+  format         ExportFormat
+  refId          String?       @map("ref_id") @db.Uuid
+  refRevisionNo  Int?          @map("ref_revision_no")
+  isDraft        Boolean       @default(false) @map("is_draft")
+  isConfidential Boolean       @default(false) @map("is_confidential")
+  fileName       String        @map("file_name") @db.VarChar(255)
+  storagePath    String        @map("storage_path")
+  sizeBytes      BigInt        @map("size_bytes")
+  sha256         String        @db.Char(64)
+  totals         Json?
+  createdBy      String?       @map("created_by") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@index([projectId, createdAt])
+  @@index([docType])
+  @@map("export_logs")
 }

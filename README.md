@@ -3,7 +3,7 @@
 Hệ thống AI hỗ trợ thiết kế, bóc tách khối lượng và lập dự toán thi công – **Công ty Cổ phần SatiGroup**.
 Phase 1 · Local PC · Tiếng Việt · VND · Local-first, Cloud-ready.
 
-> Trạng thái: **Sprint 0 → 4 hoàn thành** (quản lý dự án, khách hàng, hồ sơ/bản vẽ, dashboard, thư viện vật tư, nhà cung cấp, giá vốn & lịch sử giá, import bảng dự toán SatiGroup từ Excel, bóc tách BOQ kiểu Excel, thư viện định mức, dự toán nội bộ: chi phí trực tiếp/gián tiếp/dự phòng, margin, chiết khấu, VAT cấu hình, báo cáo lợi nhuận, phiên bản & duyệt). Xem [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+> Trạng thái: **Sprint 0 → 5 hoàn thành** (quản lý dự án, khách hàng, hồ sơ/bản vẽ, dashboard, thư viện vật tư, nhà cung cấp, giá vốn & lịch sử giá, import bảng dự toán SatiGroup từ Excel, bóc tách BOQ kiểu Excel, thư viện định mức, dự toán nội bộ: chi phí trực tiếp/gián tiếp/dự phòng, margin, chiết khấu, VAT cấu hình, báo cáo lợi nhuận, phiên bản & duyệt; xuất Excel/Word/PDF theo mẫu SatiGroup, báo giá khách hàng không giá vốn với bản phát hành bất biến, nhật ký xuất file). Xem [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## Chạy nhanh (Docker Desktop)
 

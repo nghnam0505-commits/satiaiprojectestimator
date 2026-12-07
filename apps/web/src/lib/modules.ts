@@ -18,8 +18,8 @@ export const NAV = [
   { href: '/cost', label: 'Quản lý giá vốn', icon: FileSpreadsheet, ready: true },
   { href: '/estimates', label: 'Dự toán', icon: Calculator, ready: true },
   { href: '/profit', label: 'Phân tích lợi nhuận', icon: LineChart, ready: true },
-  { href: '/modules/quotation', label: 'Báo giá', icon: Receipt, ready: false, sprint: 5 },
-  { href: '/modules/reports', label: 'Báo cáo', icon: BarChart3, ready: false, sprint: 5 },
+  { href: '/quotations', label: 'Báo giá', icon: Receipt, ready: true },
+  { href: '/reports', label: 'Báo cáo', icon: BarChart3, ready: true },
   { href: '/modules/ai-config', label: 'Cấu hình AI', icon: Cpu, ready: false, sprint: 6 },
   { href: '/settings', label: 'Cài đặt hệ thống', icon: Settings, ready: true },
 ] as const;
@@ -27,7 +27,5 @@ export const NAV = [
 export const MODULE_INFO: Record<string, { title: string; sprint: number; scope: string[] }> = {
   'ai-assistant': { title: 'AI Project Assistant', sprint: 6, scope: ['Hội thoại AI theo dự án', 'Tóm tắt yêu cầu, phát hiện thông tin thiếu', 'Phân biệt dữ liệu trích xuất / suy luận / người dùng nhập'] },
   design: { title: 'Phương án thiết kế', sprint: 6, scope: ['Nội thất, Điện, Mạng, M&E/ELV', 'Trạng thái AI Draft → Approved', 'Chỉ phương án đã duyệt mới chuyển thành BOQ'] },
-  quotation: { title: 'Báo giá', sprint: 5, scope: ['Báo giá khách hàng không chứa giá vốn', 'Xuất XLSX/DOCX/PDF theo mẫu SatiGroup'] },
-  reports: { title: 'Báo cáo', sprint: 5, scope: ['Báo cáo nội bộ và báo cáo khách hàng tách biệt'] },
   'ai-config': { title: 'Cấu hình AI', sprint: 6, scope: ['Gemini, Groq, Ollama, OpenAI', 'API Key mã hóa ở backend', 'Theo dõi token và lỗi'] },
 };

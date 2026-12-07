@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { buildCustomerView } from './customer-view';
 import { Prisma } from '@prisma/client';
 import { CalculationError, computeEstimate, type EstimateLineInput, type EstimateResult } from '@sati/calculation-engine';
 import {
@@ -186,40 +187,7 @@ export class EstimatesService {
 
   /** Bản dành cho khách hàng: chỉ hạng mục, SL, đơn giá bán, thành tiền, thuế, tổng – KHÔNG có giá vốn/lợi nhuận. */
   async customerView(projectId: string) {
-    const e = await this.get(projectId);
-    const r = e.result;
-    // Thứ tự hiển thị cho khách: bộ môn → nhóm → dòng (STT liên tục theo đúng thứ tự trình bày).
-    const discOrder = new Map(e.disciplines.map((d, i) => [d.id, i]));
-    const catOrder = new Map(e.categories.map((c, i) => [c.id, i]));
-    const lines = e.lines
-      .map((l, i) => ({ l, i }))
-      .filter(({ l }) => l.calc?.sellAmount !== null && l.calc?.sellAmount !== undefined)
-      .sort((a, b) => (discOrder.get(a.l.disciplineId ?? '') ?? 0) - (discOrder.get(b.l.disciplineId ?? '') ?? 0)
-        || (catOrder.get(a.l.categoryId) ?? 0) - (catOrder.get(b.l.categoryId) ?? 0) || a.i - b.i)
-      .map(({ l }, idx) => ({
-        no: idx + 1, code: l.code, name: l.name, description: l.description, brand: l.brand, model: l.model, origin: l.origin,
-        unitName: l.unitName, quantity: l.quantity, unitPrice: l.calc!.unitSellPrice, amount: l.calc!.sellAmount,
-        taxCode: l.taxCode, taxRate: l.calc!.taxRate, categoryId: l.categoryId, disciplineId: l.disciplineId,
-      }));
-    const groupSell = (key: 'disciplineId' | 'categoryId') => {
-      const m = new Map<string, Prisma.Decimal>();
-      for (const l of lines) m.set(l[key] ?? '', (m.get(l[key] ?? '') ?? new Prisma.Decimal(0)).add(l.amount!));
-      return Object.fromEntries([...m].map(([k, v]) => [k, v.toString()]));
-    };
-    const notPriced = e.lines.length - lines.length;
-    return {
-      project: { code: e.project.code, name: e.project.name, customer: e.project.customer },
-      disciplines: e.disciplines, categories: e.categories, lines,
-      byDiscipline: groupSell('disciplineId'), byCategory: groupSell('categoryId'),
-      totals: {
-        subtotal: r.sellBeforeDiscount, discount: r.discountTotal, afterDiscount: r.sellingPrice,
-        vatByRate: r.vatByRate.map((v) => ({ key: v.key, rate: v.rate, base: v.base, vat: v.vat })), vatTotal: r.vatTotal, totalPayment: r.totalPayment,
-      },
-      notes: [
-        ...(notPriced ? [`${notPriced} hạng mục chưa có giá bán – chưa đưa vào bản này`] : []),
-        ...(!r.vatComplete ? ['Còn hạng mục chưa xác định thuế suất VAT'] : []),
-      ],
-    };
+    return buildCustomerView(await this.get(projectId));
   }
 
   async list() {

@@ -1,6 +1,6 @@
 # Trạng thái dự án – SATI AI Project Estimator
 
-Cập nhật: 01/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 4 đã xong (chờ review PR), chuẩn bị Sprint 5**
+Cập nhật: 07/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 5 đã xong (chờ review PR), chuẩn bị Sprint 6**
 
 ## 1. Module đã hoàn thành (đã kiểm thử)
 
@@ -33,20 +33,24 @@ Cập nhật: 01/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Spri
 | Sprint 4 – Dự toán nội bộ, báo cáo | Dự toán nội bộ (bảo mật) tách khỏi bản khách hàng; bản khách hàng chỉ có hạng mục, SL, đơn giá bán, thành tiền, thuế, tổng – kiểm tra tự động không chứa giá vốn/lợi nhuận/margin; báo cáo lợi nhuận theo bộ môn, nhóm, loại chi phí, nhà cung cấp (tỷ trọng giá thành); danh sách dự toán; trang phân tích lợi nhuận | e2e + UI |
 | Sprint 4 – Phiên bản & duyệt dự toán | Lưu R1, R2… (bản chụp cố định, trigger chặn sửa/xóa); chỉ duyệt phiên bản mới nhất, khi không có thay đổi chưa lưu (kể cả BOQ thay đổi) và không còn dòng thiếu dữ liệu/thuế/margin; không duyệt phải ghi lý do; sửa sau khi duyệt → về Nháp | e2e + UI |
 | Dashboard – tài chính | Tổng giá trị dự toán, tổng giá thành, lợi nhuận dự kiến, margin bình quân, danh sách dự án vượt ngân sách – lấy từ phiên bản dự toán đã lưu gần nhất của từng dự án | e2e + UI |
+| Sprint 5 – Thông tin doanh nghiệp | Tên, tên viết tắt, địa chỉ, MST (10–14 số), điện thoại, email, website, tài khoản ngân hàng, người ký + chức vụ; logo PNG/JPEG ≤ 2 MB (kiểm tra chữ ký file, logo cũ giữ lại, gỡ có xác nhận). Chỉ tên công ty có sẵn (đã xác nhận), còn lại người dùng nhập | e2e + UI |
+| Sprint 5 – Bộ xuất XLSX / DOCX / PDF (Module 12) | Một mô hình tài liệu chung → 3 định dạng (exceljs, docx, pdfkit); khổ A4, đầu trang logo + thông tin công ty, nhóm theo bộ môn (I, II…) → nhóm (1, 2…), STT liên tục, tổng nhóm, số tiền kiểu Việt Nam (1.234.567), số tiền bằng chữ tiếng Việt, điều khoản, chữ ký, số trang; PDF nhúng font DejaVu (không lỗi tiếng Việt); không tính lại tiền – lấy nguyên số liệu đã lưu | 9 unit (đọc lại file XLSX/DOCX/PDF) + 15 unit (bằng chữ) + e2e + mở bằng LibreOffice |
+| Sprint 5 – Xuất BOQ, dự toán nội bộ | BOQ chi tiết (đóng dấu “TÀI LIỆU NỘI BỘ – CÓ GIÁ VỐN”); dự toán nội bộ theo phiên bản đã lưu: chi tiết dòng (giá vốn, phân bổ, giá thành, margin, giá bán, lợi nhuận), tổng hợp chi phí, theo bộ môn / loại chi phí / NCC (đóng dấu “TÀI LIỆU BẢO MẬT”) | e2e + UI |
+| Sprint 5 – Báo giá khách hàng (11.4) | Chỉ lập từ phiên bản dự toán **đã duyệt nội bộ**; số BG-YYYY-NNNN; giá, thuế, tổng sao chép nguyên từ phiên bản (không sửa tay); dòng báo giá không có cột giá vốn; điều khoản không điền sẵn; phát hành L1, L2… là snapshot bất biến (trigger) gồm cả thông tin công ty lúc phát hành; sửa đổi → bản mới; hủy phải ghi lý do; bản nháp xuất ra đóng dấu “BẢN NHÁP”. Kiểm tra tự động: file gửi khách (3 định dạng) không chứa “giá vốn/giá thành/lợi nhuận/margin” và không chứa số giá vốn | e2e + UI |
+| Sprint 5 – Nhật ký xuất file, báo cáo | Mỗi lần xuất tạo file mới (không ghi đè) + bản ghi `export_logs` (SHA-256, dung lượng, tổng tiền, người xuất – trigger chỉ ghi thêm); trang Báo cáo tách **tài liệu nội bộ** và **tài liệu gửi khách hàng**, tải lại file cũ | e2e + UI |
 | Audit trail | Ghi before/after cho tạo/sửa/xóa/đổi trạng thái/tải tài liệu, xem trên trang dự án | Integration |
 
 ## 2. Module đang thực hiện
 
-Không có. Sprint 2 (PR #1), Sprint 3 (PR #2, xây trên S2) và Sprint 4 (nhánh `sprint-4-estimate`, xây trên S3) chờ review và merge vào `main` theo thứ tự.
+Không có. Sprint 2–4 đã merge vào `main` (PR #1–#3). Sprint 5 (nhánh `sprint-5-export`) chờ review.
 
 ## 3. Module chưa thực hiện
 
 | Module | Sprint dự kiến |
 |---|---|
 | Gợi ý khối lượng phụ tự động từ định mức (ống/m cáp, phụ kiện/thiết bị…) – hiện chọn định mức cho từng dòng | S5–S6 |
-| Thư viện đơn giá nhân công (`labor_rates`) – hiện nhân công là dòng BOQ loại “Nhân công” | S5 |
-| Xuất BOQ ra Excel theo mẫu (hiện có “Sao chép” ra TSV để dán vào Excel) | S5 |
-| Module 12 – Xuất XLSX/DOCX/PDF, báo giá khách hàng, template SatiGroup | S5 |
+| Thư viện đơn giá nhân công (`labor_rates`) – hiện nhân công là dòng BOQ loại “Nhân công” (chuyển từ S5, xem §4) | S6 |
+| Xuất thuyết minh kỹ thuật (11.1) và kế hoạch thi công (11.5) – cần dữ liệu phương án thiết kế / AI của S6 | S6 |
 | Module 03, 05, 10, 11 – AI Assistant, AI Design, AI Estimation, AI Provider Manager | S6 |
 | Module 04 – PDF/ảnh/OCR, DXF/DWG | S6–S7 |
 | Đăng nhập, kiểm tra quyền backend (gồm quyền thêm/sửa/xóa/duyệt dòng BOQ theo vai trò), backup/restore, đóng gói cài đặt | S8 |
@@ -71,13 +75,17 @@ Không có. Sprint 2 (PR #1), Sprint 3 (PR #2, xây trên S2) và Sprint 4 (nhá
 12. Dự toán: chi phí ngoài BOQ được phân bổ vào dòng theo tỷ trọng giá vốn trực tiếp (giả định – có thể đổi sang phân bổ theo giá trị khác nếu SatiGroup yêu cầu).
 13. Dự toán: đơn giá bán làm tròn đến đồng, thành tiền = SL × đơn giá ⇒ margin thực tế có thể lệch mục tiêu vài phần nghìn (vd. 19,97% so với 20%) và được cảnh báo. Có thể nhập tay đơn giá để làm tròn theo ý muốn.
 14. Vượt ngân sách so sánh **tổng thanh toán gồm VAT** với ngân sách dự kiến của dự án (giả định – ngân sách khách hàng thường gồm VAT).
-15. Báo giá khách hàng chính thức (xuất file, mẫu SatiGroup, phiên bản phát hành) ở Sprint 5; Sprint 4 có bản xem trước “Bản khách hàng”.
+15. Xuất Excel: ô tiền là **số** (định dạng `#,##0`), không phải công thức ⇒ sửa số trong file không tự cộng lại tổng (giả định: file xuất là bản in số liệu đã duyệt, không phải bảng tính để chỉnh). Dấu phân cách hàng nghìn hiển thị theo cài đặt vùng của máy (Excel tiếng Việt: 1.234.567; máy cài en-US: 1,234,567).
+16. Mẫu xuất là **mẫu SatiGroup do hệ thống dựng** (logo, thông tin công ty, bố cục bảng theo file dự toán mẫu) – chưa nạp file mẫu Word/Excel do SatiGroup cung cấp. Nếu có mẫu chuẩn, cần gửi để điều chỉnh bố cục.
+17. **Thư viện đơn giá nhân công chưa làm** (đã hứa ở Sprint 4 cho S5): Sprint 5 tập trung toàn bộ cho xuất file + báo giá; chuyển sang S6. Hiện nhân công vẫn nhập là dòng BOQ loại “Nhân công” với giá có ghi nguồn.
+18. Xuất thuyết minh kỹ thuật (11.1) và kế hoạch thi công (11.5) chưa làm vì cần dữ liệu phương án thiết kế / tiến độ (S6).
+19. Báo giá chưa có chỉnh sửa mô tả từng dòng riêng cho khách (dòng lấy nguyên tên/mô tả từ BOQ) – sửa ở BOQ, lưu + duyệt dự toán mới rồi “Cập nhật giá từ dự toán”.
 
-## 5. Công việc tiếp theo (Sprint 5 – Xuất hồ sơ & Báo giá)
+## 5. Công việc tiếp theo (Sprint 6 – AI)
 
-1. Báo giá khách hàng từ phiên bản dự toán đã duyệt (không giá vốn), phiên bản phát hành bất biến.
-2. Xuất XLSX/DOCX/PDF theo mẫu SatiGroup (BOQ, dự toán nội bộ, báo giá), cấu hình logo/thông tin công ty.
-3. Báo cáo nội bộ và báo cáo khách hàng tách biệt; thư viện đơn giá nhân công.
+1. AI Provider Manager (Gemini, Groq, Ollama, OpenAI), API Key mã hóa ở backend, theo dõi token/lỗi.
+2. AI Project Assistant theo dự án, phân tích văn bản/PDF/ảnh, đề xuất BOQ ở trạng thái chờ duyệt (AI không đặt giá vốn/margin).
+3. Thư viện đơn giá nhân công; xuất thuyết minh kỹ thuật và kế hoạch thi công.
 
 ## 6. Tiêu chí nghiệm thu Phase 1 chưa đạt (Phần 21)
 
@@ -89,11 +97,11 @@ Không có. Sprint 2 (PR #1), Sprint 3 (PR #2, xây trên S2) và Sprint 4 (nhá
 | 4 | Nhập file Excel | **Đạt** (import SatiGroup Estimate S2, chuyển thành BOQ S3) |
 | 5–7 | Thư viện vật tư, giá vốn, BOQ | **Đạt** (S2–S3) |
 | 8–11 | Chi phí, Margin, VAT, dự toán nội bộ | **Đạt** (S4) |
-| 12 | Báo giá khách hàng | Một phần (bản xem trước không giá vốn ở S4; xuất file ở S5) |
-| 13 | Xuất Excel/Word/PDF | Chưa |
+| 12 | Báo giá khách hàng | **Đạt** (S5) |
+| 13 | Xuất Excel/Word/PDF | **Đạt** cho BOQ, dự toán nội bộ, báo giá (thuyết minh/kế hoạch thi công ở S6) |
 | 14–15 | AI Provider Manager, provider thật | Chưa |
 | 16 | Quản lý file dự án | **Đạt** |
 | 17 | Backup/restore | Chưa |
 | 18 | Hướng dẫn cài đặt | **Đạt** (bản Sprint 1) |
-| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S4 |
-| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S4 |
+| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S5 |
+| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S5 |

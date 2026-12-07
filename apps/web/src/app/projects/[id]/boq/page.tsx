@@ -9,6 +9,7 @@ import { boqRowsToTsv } from '@/lib/boq';
 import { formatDateTime, formatNumber, formatVnd, parseQty, parseVndInput } from '@/lib/format';
 import type { BoqCategory, BoqItem, BoqSheet } from '@/lib/types';
 import { PageHeader } from '@/components/page-header';
+import { ExportButtons } from '@/components/export-buttons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -197,6 +198,9 @@ function BoqGrid({ sheet, projectId, refresh }: { sheet: BoqSheet; projectId: st
           <Button variant="outline" onClick={() => setDialog('import')}>Tạo từ import Excel</Button>
         </>}
       />
+      {sheet.items.length > 0 && (
+        <div className="mb-3 flex justify-end"><ExportButtons path={`/projects/${projectId}/boq/export`} label="Xuất BOQ nội bộ (có giá vốn)" testId="export-boq" /></div>
+      )}
 
       <div className="mb-4 grid gap-3 md:grid-cols-4">
         <Stat label="Tổng giá vốn BOQ" value={formatVnd(t.total)} testId="boq-total" />

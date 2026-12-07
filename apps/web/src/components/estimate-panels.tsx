@@ -5,7 +5,9 @@ import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import {
   BOQ_ITEM_TYPES, CONTINGENCY_BASES, COST_CATEGORY_LABELS, COST_RATE_BASES, DIRECT_COST_CATEGORIES, INDIRECT_COST_CATEGORIES,
 } from '@sati/shared-types';
+import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { ExportButtons } from '@/components/export-buttons';
 import { formatDateTime, formatNumber, formatVnd, parseVndInput, percentToRate, rateToPercent } from '@/lib/format';
 import type { CustomerEstimate, Estimate, EstimateLine, GroupFinance, ProjectCost, TaxRate } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
@@ -537,6 +539,44 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 }
 
 // ───────── Phiên bản & duyệt ─────────
+/** Xuất dự toán nội bộ theo phiên bản đã lưu; lập báo giá khách hàng từ phiên bản đã duyệt. */
+function OutputCard({ e }: { e: Estimate }) {
+  const [no, setNo] = useState(String(e.revisions[0].revisionNo));
+  const rev = e.revisions.find((r) => String(r.revisionNo) === no) ?? e.revisions[0];
+  const approved = rev.approvals[0]?.action === 'APPROVE';
+  return (
+    <Card>
+      <CardHeader><CardTitle>Xuất file và lập báo giá</CardTitle></CardHeader>
+      <CardContent className="flex flex-wrap items-start justify-between gap-4">
+        <Field label="Phiên bản">
+          <Select aria-label="Phiên bản xuất" value={no} onChange={(ev) => setNo(ev.target.value)} className="w-40">
+            {e.revisions.map((r) => <option key={r.id} value={r.revisionNo}>R{r.revisionNo}{r.approvals[0]?.action === 'APPROVE' ? ' – đã duyệt' : ''}</option>)}
+          </Select>
+        </Field>
+        <ExportButtons path={`${base(e.projectId)}/export`} body={{ revisionNo: rev.revisionNo }} label="Dự toán nội bộ (có giá vốn)" testId="export-estimate" />
+        <div className="flex flex-col items-end gap-1">
+          {approved ? <CreateQuotationButton projectId={e.projectId} revisionNo={rev.revisionNo} /> : <span className="text-xs text-slate-500">Chỉ lập báo giá khách hàng từ phiên bản đã duyệt nội bộ.</span>}
+        </div>
+        <p className="w-full text-xs text-slate-500">File dự toán nội bộ đóng dấu “TÀI LIỆU BẢO MẬT – CHỈ LƯU HÀNH NỘI BỘ”. File gửi khách hàng lập tại trang Báo giá (không có giá vốn, lợi nhuận).</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CreateQuotationButton({ projectId, revisionNo }: { projectId: string; revisionNo: number }) {
+  const router = useRouter();
+  const create = useMutation({
+    mutationFn: () => api<{ id: string }>('/quotations', { method: 'POST', json: { projectId, estimateRevisionNo: revisionNo } }),
+    onSuccess: (q) => router.push(`/quotations/${q.id}`),
+  });
+  return (
+    <>
+      <Button size="sm" variant="accent" disabled={create.isPending} onClick={() => create.mutate()}>Tạo báo giá từ R{revisionNo}</Button>
+      {create.error && <ErrorBox error={create.error} />}
+    </>
+  );
+}
+
 export function RevisionsPanel({ e, onSaved }: { e: Estimate; onSaved: () => void }) {
   const [note, setNote] = useState('');
   const [reject, setReject] = useState<number | null>(null);
@@ -591,6 +631,7 @@ export function RevisionsPanel({ e, onSaved }: { e: Estimate; onSaved: () => voi
           </Table>
         )}
       </Card>
+      {e.revisions.length > 0 && <OutputCard e={e} />}
       <Dialog open={reject !== null} onClose={() => setReject(null)} title={`Không duyệt R${reject}`}>
         <form className="space-y-3" onSubmit={(ev) => { ev.preventDefault(); if (reject) approve.mutate({ revisionNo: reject, action: 'REJECT', note: rejectNote }); }}>
           <Field label="Lý do (bắt buộc)"><Input aria-label="Lý do không duyệt" value={rejectNote} onChange={(ev) => setRejectNote(ev.target.value)} required /></Field>

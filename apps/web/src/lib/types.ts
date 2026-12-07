@@ -221,3 +221,41 @@ export interface CustomerEstimate {
   totals: { subtotal: string; discount: string; afterDiscount: string; vatByRate: { key: string; rate: string | null; base: string; vat: string }[]; vatTotal: string; totalPayment: string };
   notes: string[];
 }
+
+// ───────── Sprint 5: thông tin doanh nghiệp, báo giá, xuất file ─────────
+export interface CompanyInfo {
+  name: string; shortName: string | null; address: string | null; taxCode: string | null; phone: string | null; email: string | null;
+  website: string | null; bankAccount: string | null; bankName: string | null; representative: string | null; representativeTitle: string | null;
+}
+export interface CompanySettingsResponse {
+  company: CompanyInfo | null;
+  logo: { fileName: string; mime: string; size: number; updatedAt: string } | null;
+}
+export type ExportFormat = 'XLSX' | 'DOCX' | 'PDF';
+export type ExportDocType = 'BOQ' | 'INTERNAL_ESTIMATE' | 'QUOTATION';
+export interface ExportLog {
+  id: string; projectId: string | null; docType: ExportDocType; format: ExportFormat; refId: string | null; refRevisionNo: number | null;
+  isDraft: boolean; isConfidential: boolean; fileName: string; sizeBytes: string; sha256: string; totals: Record<string, string> | null;
+  createdAt: string; downloadPath: string; project?: { id: string; code: string; name: string } | null;
+}
+export type QuotationStatus = 'DRAFT' | 'ISSUED' | 'CANCELLED';
+export interface QuotationItem {
+  id: string; sortOrder: number; disciplineName: string | null; categoryName: string | null; code: string | null; name: string; description: string | null;
+  brand: string | null; model: string | null; origin: string | null; unitName: string | null; quantity: string; unitPrice: string; amount: string;
+  taxCode: string | null; taxRate: string | null;
+}
+export interface QuotationRevisionInfo { id: string; revisionNo: number; totalPayment: string; note: string | null; issuedAt: string }
+export interface Quotation {
+  id: string; projectId: string; code: string; estimateRevisionNo: number; title: string; status: QuotationStatus; version: number; currentRevisionNo: number;
+  recipientName: string | null; recipientAddress: string | null; attentionTo: string | null; quoteDate: string; validityDays: number | null;
+  paymentTerms: string | null; deliveryTerms: string | null; warrantyTerms: string | null; otherTerms: string | null; note: string | null;
+  subtotal: string; discount: string; afterDiscount: string; vatTotal: string; totalPayment: string;
+  vatByRate: { key: string; rate: string | null; vat: string }[];
+  issuedAt: string | null; cancelledAt: string | null; cancelReason: string | null; updatedAt: string;
+  project: { id: string; code: string; name: string };
+  items: QuotationItem[]; revisions: QuotationRevisionInfo[];
+}
+export interface QuotationListItem {
+  id: string; code: string; title: string; status: QuotationStatus; projectId: string; project: { id: string; code: string; name: string };
+  estimateRevisionNo: number; quoteDate: string; currentRevisionNo: number; recipientName: string | null; totalPayment: string; issuedAt: string | null; updatedAt: string;
+}
