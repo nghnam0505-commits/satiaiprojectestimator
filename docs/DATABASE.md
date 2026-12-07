@@ -103,6 +103,20 @@ PostgreSQL 16 · Prisma 6 · Cập nhật: 27/11/2026 (Sprint 1)
 
 Thông tin doanh nghiệp lưu ở `system_settings` khóa `company` và `company_logo` (đường dẫn, mime, SHA-256). File xuất lưu tại `storage/exports/<projectId>/`, logo tại `storage/settings/` (không ghi đè).
 
+## 2f. Bảng Sprint 6 (migration `sprint6_ai`)
+
+| Bảng | Mục đích | Ghi chú |
+|---|---|---|
+| `ai_providers` | 4 nhà cung cấp (GEMINI, GROQ, OLLAMA, OPENAI) | `enabled` (mặc định tắt), `base_url`, `api_key_encrypted` (`v1:iv:tag:ct`, AES-256-GCM bằng `APP_ENCRYPTION_KEY` – không bao giờ trả ra API), `api_key_last4`, `monthly_token_limit` (người dùng tự đặt, CHECK > 0), `block_over_limit`, kết quả kiểm tra kết nối gần nhất |
+| `ai_models` | Model của provider | unique (provider, model_id); `supports_vision/json/reasoning` mặc định false, `capability_verified`; `price_in/out_per_mtok Decimal(12,4)` (USD/1M token, người dùng nhập); `source` PROVIDER_LIST/MANUAL |
+| `ai_prompt_templates` | Mẫu prompt theo việc (CHAT, ANALYZE, BOQ_SUGGEST) | unique (code, version); v1 tạo khi khởi động nếu chưa có |
+| `ai_usage_logs` | Nhật ký mọi lần gọi AI | provider, model, việc, dự án, hội thoại, SUCCESS/ERROR + mã lỗi, token vào/ra, ms, `estimated_cost Decimal(14,6)`, lần thử, có phải dự phòng; **trigger append-only** |
+| `ai_conversations` | Hội thoại theo dự án | xóa mềm |
+| `ai_messages` | Tin nhắn | USER/ASSISTANT, việc, nội dung, `result` JSON (kết quả có cấu trúc), `attachments` JSON (tài liệu, phiên bản, trang, chế độ chữ/ảnh), provider/model, `usage_log_id`, trạng thái OK/ERROR/PARSE_ERROR; **trigger append-only** |
+| `ai_suggestions` | Đề xuất BOQ chờ duyệt | PENDING/ACCEPTED/REJECTED, `payload` JSON (không có trường giá), `boq_item_id` khi duyệt, người/thời điểm/ghi chú quyết định |
+
+Định tuyến model lưu ở `system_settings` khóa `ai_routing` `{primaryModelId, fallbackModelIds[], visionModelId}`.
+
 ## 3. Thiết kế các nhóm bảng cho sprint sau
 
 Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).

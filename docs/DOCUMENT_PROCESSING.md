@@ -9,8 +9,8 @@ Dịch vụ: `services/document-processor` (Python FastAPI, cổng 8001). Không
 | XLSX / XLSM | Có | **Có – phân tích cấu trúc** (mục 2) |
 | XLS (Excel 97-2003) | Có | Chưa – lưu lại dạng .xlsx |
 | CSV | Có | Chưa (S2 – import) |
-| PDF | Có | Chưa (S6) |
-| JPG / PNG | Có | Chưa (S6 – AI vision) |
+| PDF | Có | **Có – chữ theo trang + ảnh trang** (S6, mục 5). Chưa OCR |
+| JPG / PNG | Có | Gửi cho model AI có vision khi người dùng chọn (S6) |
 | DOCX | Có | Chưa |
 | DXF | Có | Chưa (S7 – ezdxf) |
 | DWG | Có | Chưa (S7 – cần ODA File Converter, kiểm tra điều kiện cấp phép) |
@@ -56,6 +56,13 @@ Luồng: Python chỉ **trích xuất** (`/excel/rows`: giá trị tính sẵn, 
 - Xác nhận: không ghi đè thông tin vật tư có sẵn; đơn giá nhập → báo giá IMPORT theo VAT/cơ sở giá vốn người dùng chọn; giá bán/thị trường/đã thầu → lịch sử giá dạng tham khảo.
 
 Kết quả với file mẫu SatiGroup (sheet `21.10`): đọc > 50 hạng mục, nhận diện nhóm và dòng mô tả gộp, giá nhập `=1250000*1.08` đọc thành 1.350.000 (đã gồm VAT 8% – người dùng khai báo khi xác nhận), các ô `#REF!` ở cột R không ảnh hưởng vì cột không được map; nếu map sẽ báo lỗi.
+
+## 5. PDF (Sprint 6)
+
+- `POST /pdf/text` (pypdf): lấy **lớp chữ** của từng trang; trang không có chữ (`has_text: false`, thường là bản scan) được báo rõ – hệ thống **không** đoán nội dung.
+- `POST /pdf/render` (pypdfium2): ảnh PNG một trang để gửi model AI có khả năng đọc ảnh (người dùng chọn chế độ “Ảnh trang”).
+- Chưa có OCR (`pdf_ocr: false` trong `/health`). Trang scan chỉ đọc được qua model vision do người dùng cấu hình.
+- Chỉ đọc khi người dùng chọn tài liệu và bấm gửi trong AI Project Assistant; nội dung gửi AI được ghi trong tin nhắn (tài liệu, phiên bản, trang, chế độ).
 
 ## 4. Kế hoạch
 - S2: import có mapping, dùng báo cáo này làm bước 1.

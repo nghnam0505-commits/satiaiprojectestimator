@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator, ClipboardList, Pencil, Trash2 } from 'lucide-react';
+import { Bot, Calculator, ClipboardList, Pencil, Trash2 } from 'lucide-react';
 import { PROJECT_STATUS_LABELS, PROJECT_STATUS_TRANSITIONS, type ProjectStatus } from '@sati/shared-types';
 import { api } from '@/lib/api';
 import type { AuditEntry, Project } from '@/lib/types';
@@ -80,6 +80,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         <div className="flex gap-2">
           <Link href={`/projects/${p.id}/boq`}><Button variant="accent"><ClipboardList className="h-4 w-4" /> Bóc tách BOQ</Button></Link>
           <Link href={`/projects/${p.id}/estimate`}><Button variant="accent"><Calculator className="h-4 w-4" /> Dự toán</Button></Link>
+          <Link href={`/ai-assistant?projectId=${p.id}`}><Button variant="outline"><Bot className="h-4 w-4" /> Trợ lý AI</Button></Link>
           <Button variant="outline" onClick={() => setStatusOpen(true)}>Đổi trạng thái</Button>
           {p.status !== 'ARCHIVED' && <Link href={`/projects/${p.id}/edit`}><Button variant="outline"><Pencil className="h-4 w-4" /> Sửa</Button></Link>}
           <Button variant="ghost" onClick={() => setDeleteOpen(true)} title="Xóa dự án"><Trash2 className="h-4 w-4 text-red-600" /></Button>

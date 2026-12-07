@@ -259,3 +259,48 @@ export interface QuotationListItem {
   id: string; code: string; title: string; status: QuotationStatus; projectId: string; project: { id: string; code: string; name: string };
   estimateRevisionNo: number; quoteDate: string; currentRevisionNo: number; recipientName: string | null; totalPayment: string; issuedAt: string | null; updatedAt: string;
 }
+
+// ───────── Sprint 6: AI ─────────
+export type AiProviderCode = 'GEMINI' | 'GROQ' | 'OLLAMA' | 'OPENAI';
+export interface AiModel {
+  id: string; providerId: string; modelId: string; displayName: string | null; supportsVision: boolean; supportsJson: boolean; supportsReasoning: boolean;
+  contextWindow: number | null; priceInPerMTok: string | null; priceOutPerMTok: string | null; capabilityVerified: boolean; source: string; isActive: boolean;
+}
+export interface AiProvider {
+  id: string; code: AiProviderCode; name: string; enabled: boolean; baseUrl: string; apiKeyLast4: string | null; apiKeyUpdatedAt: string | null;
+  monthlyTokenLimit: string | null; blockOverLimit: boolean; lastTestAt: string | null; lastTestOk: boolean | null; lastTestMessage: string | null;
+  hasApiKey: boolean; needsKey: boolean; external: boolean; usedTokensThisMonth: number; overLimit: boolean; models: AiModel[];
+}
+export interface AiRouting { primaryModelId: string | null; fallbackModelIds: string[]; visionModelId: string | null }
+export interface AiProvidersResponse { providers: AiProvider[]; encryptionConfigured: boolean; routing: AiRouting }
+export interface AiUsageLog {
+  id: string; providerCode: AiProviderCode; modelId: string; task: string; projectId: string | null; status: 'SUCCESS' | 'ERROR'; errorCode: string | null;
+  errorMessage: string | null; inputTokens: number | null; outputTokens: number | null; totalTokens: number | null; latencyMs: number; estimatedCost: string | null;
+  attemptNo: number; isFallback: boolean; createdAt: string;
+}
+export interface AiUsageResponse {
+  monthStart: string; logs: AiUsageLog[];
+  summary: { providerCode: AiProviderCode; status: 'SUCCESS' | 'ERROR'; calls: number; inputTokens: number; outputTokens: number; totalTokens: number; estimatedCost: string | null }[];
+}
+export type AiOrigin = 'EXTRACTED' | 'INFERRED' | 'USER_INPUT' | 'UNVERIFIED';
+export interface AiPoint { text: string; origin: AiOrigin; source: string | null }
+export type AiTask = 'CHAT' | 'ANALYZE' | 'BOQ_SUGGEST';
+export interface AiAttachmentMeta { documentId: string; versionNo: number; fileName: string; mode: 'TEXT' | 'IMAGE'; pages: number[]; notes: string[] }
+export interface AiMessage {
+  id: string; conversationId: string; role: 'USER' | 'ASSISTANT'; task: AiTask; content: string; result: Record<string, unknown> | null;
+  attachments: AiAttachmentMeta[]; providerCode: AiProviderCode | null; modelId: string | null; status: 'OK' | 'ERROR' | 'PARSE_ERROR'; errorMessage: string | null; createdAt: string;
+}
+export interface AiBoqPayload {
+  discipline: string | null; category: string | null; itemType: BoqItemType; name: string; description: string | null; unit: string | null;
+  quantity: string | null; quantityBasis: string | null; origin: AiOrigin; source: string | null; quantityDropped: boolean;
+}
+export interface AiSuggestion {
+  id: string; projectId: string; conversationId: string; messageId: string; kind: string; status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  payload: AiBoqPayload; boqItemId: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string;
+}
+export interface AiConversation { id: string; projectId: string; title: string; createdAt: string; updatedAt: string; _count?: { messages: number } }
+export interface AiConversationDetail extends AiConversation { messages: AiMessage[]; suggestions: AiSuggestion[]; project: { id: string; code: string; name: string } }
+export interface AiSendResponse {
+  userMessage: AiMessage; assistantMessage: AiMessage; suggestions: AiSuggestion[];
+  attempts: { provider: string; model: string; ok: boolean; errorCode?: string; message?: string }[]; warnings: string[];
+}

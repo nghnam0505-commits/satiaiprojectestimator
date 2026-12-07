@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0] – 07/12/2026 – Sprint 6: Tích hợp AI
+- DB (migration `sprint6_ai`): `ai_providers` (API Key mã hóa AES-256-GCM, 4 ký tự cuối, hạn mức token/tháng tự đặt), `ai_models` (năng lực vision/JSON/suy luận do người dùng xác nhận, giá tham khảo), `ai_prompt_templates`, `ai_usage_logs`, `ai_conversations`, `ai_messages`, `ai_suggestions`. Trigger PostgreSQL: nhật ký AI và tin nhắn chỉ ghi thêm.
+- Python: `POST /pdf/text` (chữ theo trang, phát hiện trang không có lớp chữ), `POST /pdf/render` (ảnh PNG trang PDF).
+- API: `/ai/providers` (key, bật/tắt, kiểm tra kết nối lấy danh sách model, model, định tuyến model + tối đa 5 model dự phòng + model đọc ảnh), `/ai/usage`; cổng gọi AI (adapter OpenAI-compatible cho OpenAI/Groq/Ollama và Gemini REST), tự chuyển model dự phòng khi lỗi, ghi nhật ký mọi lần gọi, ước tính chi phí theo giá người dùng nhập, chặn/cảnh báo khi vượt hạn mức; `/ai/conversations` (hỏi đáp, phân tích yêu cầu 8 mục có đánh dấu nguồn, đề xuất BOQ), gửi PDF dạng chữ hoặc ảnh trang, ảnh JPG/PNG; xác nhận bắt buộc khi gửi tài liệu mật ra AI bên ngoài; `/ai/suggestions` (duyệt → dòng BOQ Nháp không giá vốn, ghi nguồn AI; bỏ).
+- Giao diện: trang Cấu hình AI, AI Project Assistant 3 cột (hội thoại + tài liệu | chat | kết quả phân tích + đề xuất BOQ chờ duyệt), nút “Trợ lý AI” trên trang dự án.
+- Kiểm thử: 161 unit, 118 integration (máy chủ AI giả lập), 16 Python, 53 bước UI. Chưa kiểm thử với nhà cung cấp AI thật (môi trường phát triển không có key, bị chặn mạng tới Groq/OpenAI/Ollama).
+
 ## [0.5.0] – 07/12/2026 – Sprint 5: Xuất file & Báo giá khách hàng
 - DB (migration `sprint5_quotation_export`): `quotation_headers`, `quotation_items` (không có cột giá vốn), `quotation_revisions`, `export_logs`. Trigger PostgreSQL: bản phát hành báo giá và nhật ký xuất file chỉ ghi thêm. Thông tin doanh nghiệp + logo trong `system_settings`.
 - Engine: `vndInWords` – đọc số tiền VND bằng chữ tiếng Việt (linh, mốt, lăm, không trăm, tỷ lặp).

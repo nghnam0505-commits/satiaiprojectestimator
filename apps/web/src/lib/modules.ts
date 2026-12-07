@@ -8,9 +8,9 @@ export const NAV = [
   { href: '/', label: 'Tổng quan', icon: LayoutDashboard, ready: true },
   { href: '/projects', label: 'Quản lý dự án', icon: FolderKanban, ready: true },
   { href: '/customers', label: 'Khách hàng', icon: Users, ready: true },
-  { href: '/modules/ai-assistant', label: 'AI Project Assistant', icon: Bot, ready: false, sprint: 6 },
+  { href: '/ai-assistant', label: 'AI Project Assistant', icon: Bot, ready: true },
   { href: '/documents', label: 'Hồ sơ và bản vẽ', icon: FileText, ready: true },
-  { href: '/modules/design', label: 'Phương án thiết kế', icon: Layers, ready: false, sprint: 6 },
+  { href: '/modules/design', label: 'Phương án thiết kế', icon: Layers, ready: false, sprint: 7 },
   { href: '/boq', label: 'Bóc tách BOQ', icon: ClipboardList, ready: true },
   { href: '/materials', label: 'Thư viện vật tư', icon: Boxes, ready: true },
   { href: '/norms', label: 'Thư viện định mức', icon: Ruler, ready: true },
@@ -20,12 +20,10 @@ export const NAV = [
   { href: '/profit', label: 'Phân tích lợi nhuận', icon: LineChart, ready: true },
   { href: '/quotations', label: 'Báo giá', icon: Receipt, ready: true },
   { href: '/reports', label: 'Báo cáo', icon: BarChart3, ready: true },
-  { href: '/modules/ai-config', label: 'Cấu hình AI', icon: Cpu, ready: false, sprint: 6 },
+  { href: '/ai-config', label: 'Cấu hình AI', icon: Cpu, ready: true },
   { href: '/settings', label: 'Cài đặt hệ thống', icon: Settings, ready: true },
 ] as const;
 
 export const MODULE_INFO: Record<string, { title: string; sprint: number; scope: string[] }> = {
-  'ai-assistant': { title: 'AI Project Assistant', sprint: 6, scope: ['Hội thoại AI theo dự án', 'Tóm tắt yêu cầu, phát hiện thông tin thiếu', 'Phân biệt dữ liệu trích xuất / suy luận / người dùng nhập'] },
-  design: { title: 'Phương án thiết kế', sprint: 6, scope: ['Nội thất, Điện, Mạng, M&E/ELV', 'Trạng thái AI Draft → Approved', 'Chỉ phương án đã duyệt mới chuyển thành BOQ'] },
-  'ai-config': { title: 'Cấu hình AI', sprint: 6, scope: ['Gemini, Groq, Ollama, OpenAI', 'API Key mã hóa ở backend', 'Theo dõi token và lỗi'] },
+  design: { title: 'Phương án thiết kế', sprint: 7, scope: ['Nội thất, Điện, Mạng, M&E/ELV', 'Trạng thái AI Draft → Approved', 'Chỉ phương án đã duyệt mới chuyển thành BOQ'] },
 };

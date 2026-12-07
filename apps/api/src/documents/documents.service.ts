@@ -7,6 +7,13 @@ import { CurrentUserService } from '../common/current-user.service';
 import { loadEnv } from '../config/env';
 import { decodeOriginalName, StorageService } from './storage.service';
 
+export interface PdfTextResult {
+  page_count: number;
+  pages: { page: number; text: string; chars: number; has_text: boolean; width_pt: number; height_pt: number }[];
+  method: string;
+  ocr: boolean;
+}
+
 const MIME_BY_EXT: Record<string, string> = {
   pdf: 'application/pdf',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -165,6 +172,31 @@ export class DocumentsService {
     return { version, data: body };
   }
 
+  /** Chữ trích từ PDF (lớp text) theo trang – dùng làm ngữ cảnh khi người dùng chủ động gửi AI phân tích. */
+  async pdfText(projectId: string, documentId: string, versionNo: number, pages?: number[]) {
+    const { version, absPath } = await this.getPdfVersion(projectId, documentId, versionNo);
+    const fields: Record<string, string> = pages?.length ? { pages: pages.join(',') } : {};
+    const body = await this.postToProcessor('/pdf/text', absPath, version.originalFileName, fields, 'Không đọc được file PDF');
+    return { version, data: body as unknown as PdfTextResult };
+  }
+
+  /** Ảnh PNG của 1 trang PDF (gửi cho model có vision khi trang không có lớp chữ, VD bản scan). */
+  async pdfRender(projectId: string, documentId: string, versionNo: number, page: number): Promise<Buffer> {
+    const { version, absPath } = await this.getPdfVersion(projectId, documentId, versionNo);
+    const res = await this.callProcessor('/pdf/render', absPath, version.originalFileName, { page: String(page), dpi: '110' });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { detail?: unknown };
+      throw new BadRequestException(typeof body.detail === 'string' ? body.detail : 'Không tạo được ảnh trang PDF');
+    }
+    return Buffer.from(await res.arrayBuffer());
+  }
+
+  private async getPdfVersion(projectId: string, documentId: string, versionNo: number) {
+    const r = await this.getVersionFile(projectId, documentId, versionNo);
+    if (r.version.extension !== 'pdf') throw new BadRequestException('Chỉ đọc được file PDF');
+    return r;
+  }
+
   private async getXlsxVersion(projectId: string, documentId: string, versionNo: number) {
     const r = await this.getVersionFile(projectId, documentId, versionNo);
     if (!['xlsx', 'xlsm'].includes(r.version.extension)) {
@@ -173,18 +205,21 @@ export class DocumentsService {
     return r;
   }
 
-  private async postToProcessor(path: string, absPath: string, fileName: string, fields: Record<string, string>, failMsg: string) {
+  private async callProcessor(path: string, absPath: string, fileName: string, fields: Record<string, string>): Promise<Response> {
     const url = `${loadEnv().DOCUMENT_PROCESSOR_URL}${path}`;
     const form = new FormData();
     form.append('file', await openAsBlob(absPath), fileName);
     for (const [k, v] of Object.entries(fields)) form.append(k, v);
-    let res: Response;
     try {
-      res = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(120_000) });
+      return await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(120_000) });
     } catch (e) {
       this.logger.warn(`Không kết nối được document-processor: ${(e as Error).message}`);
       throw new ServiceUnavailableException('Dịch vụ xử lý tài liệu (document-processor) chưa chạy hoặc không phản hồi');
     }
+  }
+
+  private async postToProcessor(path: string, absPath: string, fileName: string, fields: Record<string, string>, failMsg: string) {
+    const res = await this.callProcessor(path, absPath, fileName, fields);
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
       const detail = body.detail;

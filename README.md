@@ -40,9 +40,9 @@ pnpm --filter @sati/web test:ui   # kiểm thử thao tác trên Chrome (cần A
 
 ## Tài liệu
 
-[Kiến trúc](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md) · [Kế hoạch](docs/IMPLEMENTATION_PLAN.md) · [Trạng thái](docs/PROJECT_STATUS.md) · [API](docs/API_SPEC.md) · [Tính toán tài chính](docs/COST_CALCULATION.md) · [Xử lý tài liệu](docs/DOCUMENT_PROCESSING.md) · [Yêu cầu nghiệp vụ](docs/BUSINESS_REQUIREMENTS.md) · [Hướng dẫn sử dụng](docs/USER_GUIDE.md) · [Cài đặt](docs/INSTALLATION_GUIDE.md) · [Báo cáo kiểm thử](docs/TEST_REPORT.md) · [Changelog](CHANGELOG.md)
+[Kiến trúc](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md) · [Kế hoạch](docs/IMPLEMENTATION_PLAN.md) · [Trạng thái](docs/PROJECT_STATUS.md) · [API](docs/API_SPEC.md) · [Tính toán tài chính](docs/COST_CALCULATION.md) · [Xử lý tài liệu](docs/DOCUMENT_PROCESSING.md) · [Yêu cầu nghiệp vụ](docs/BUSINESS_REQUIREMENTS.md) · [Hướng dẫn sử dụng](docs/USER_GUIDE.md) · [Cài đặt](docs/INSTALLATION_GUIDE.md) · [Báo cáo kiểm thử](docs/TEST_REPORT.md) · [Cấu hình AI](docs/AI_PROVIDER_GUIDE.md) · [Mẫu xuất file](docs/EXPORT_TEMPLATE.md) · [Changelog](CHANGELOG.md)
 
-Các tài liệu AI_PROVIDER_GUIDE, BACKUP_RESTORE, SOFTWARE_REQUIREMENTS, DEPLOYMENT sẽ được tạo ở sprint triển khai chức năng tương ứng (S6, S8).
+Các tài liệu BACKUP_RESTORE, SOFTWARE_REQUIREMENTS, DEPLOYMENT sẽ được tạo ở Sprint 8.
 
 ## Bảo mật Phase 1
 Chưa có đăng nhập (một người dùng trên một máy) – mọi cổng chỉ mở trên `127.0.0.1`. **Không mở cổng ra mạng LAN/Internet** trước khi có Sprint 8 (đăng nhập + phân quyền).

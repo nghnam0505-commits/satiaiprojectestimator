@@ -1,6 +1,8 @@
 /**
- * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 → Sprint 5.
+ * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 → Sprint 6.
  * Yêu cầu: API (4000), Web (3000) đang chạy, có Chrome/Chromium.
+ * Sprint 6 cần máy chủ AI GIẢ LẬP: node ../api/test/ai-stub-server.js 18766 (AI_STUB_URL, mặc định http://127.0.0.1:18766)
+ * và API có APP_ENCRYPTION_KEY. Bước AI tự trả cấu hình Groq/định tuyến về trạng thái ban đầu sau khi chạy.
  * Chạy: CHROME_PATH=/usr/bin/google-chrome node e2e/smoke.mjs [thư-mục-ảnh]
  * Lưu ý: test TẠO dữ liệu thật trong database đang kết nối (tên có tiền tố "[KIỂM THỬ]").
  */
@@ -11,6 +13,28 @@ import { tmpdir } from 'node:os';
 
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
 const API = process.env.API_URL ?? 'http://localhost:4000/api';
+const AI_STUB = process.env.AI_STUB_URL ?? 'http://127.0.0.1:18766';
+const AI_STUB_KEY = 'sk-stub-key-0001';
+/** PDF tối thiểu (chữ Helvetica) – mỗi phần tử là một trang. */
+function makePdf(pages) {
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const kids = [];
+  pages.forEach((text, i) => {
+    const id = 4 + i * 2;
+    kids.push(`${id} 0 R`);
+    const stream = text ? `BT /F1 14 Tf 72 760 Td (${text}) Tj ET` : '';
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${id + 1} 0 R >>`);
+    objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages.length} >>`;
+  let out = '%PDF-1.4\n';
+  const offs = [];
+  objs.forEach((b, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${b}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
 /** Gọi API trực tiếp – chỉ dùng để CHUẨN BỊ dữ liệu cho bước giao diện (dự án có dự toán đủ dữ liệu). */
 const call = async (method, path, body) => {
   const r = await fetch(`${API}${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -48,8 +72,11 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, loc
 const consoleErrors = [];
 // Ngoại lệ duy nhất: GET /projects/:id/boq (hoặc /estimate) trả 404 khi dự án CHƯA có BOQ/dự toán (trạng thái hợp lệ, trang hiển thị nút “Tạo …”).
 const expected404 = (url) => /\/api\/projects\/[0-9a-f-]+\/(boq|estimate)$/.test(url);
-page.on('console', (m) => m.type() === 'error' && !expected404(m.location().url) && consoleErrors.push(m.text() + ' @ ' + m.location().url));
-page.on('response', (r) => r.status() >= 400 && !(r.status() === 404 && expected404(r.url())) && consoleErrors.push(`HTTP ${r.status()} ${r.url()}`));
+// Ngoại lệ Sprint 6: gửi tài liệu MẬT lần đầu trả 409 (yêu cầu xác nhận) – giao diện hiện hộp thoại xác nhận.
+const expected409 = (url) => /\/api\/ai\/conversations\/[0-9a-f-]+\/messages$/.test(url);
+const expectedErr = (url, status) => (status === undefined || status === 404 ? expected404(url) : false) || ((status === undefined || status === 409) && expected409(url));
+page.on('console', (m) => m.type() === 'error' && !expectedErr(m.location().url) && consoleErrors.push(m.text() + ' @ ' + m.location().url));
+page.on('response', (r) => r.status() >= 400 && !expectedErr(r.url(), r.status()) && consoleErrors.push(`HTTP ${r.status()} ${r.url()}`));
 
 try {
   await step('Mở trang Tổng quan', async () => {
@@ -573,8 +600,124 @@ try {
     });
   }
 
+  // ───────── Sprint 6: Tích hợp AI (máy chủ AI GIẢ LẬP – không phải AI thật) ─────────
+  let aiRestore = null;
+  try {
+    await step('Cấu hình AI: lưu API Key (mã hóa), bật Groq, kiểm tra kết nối', async () => {
+      const stubOk = await fetch(`${AI_STUB}/health`).then((r) => r.ok).catch(() => false);
+      if (!stubOk) throw new Error(`Chưa chạy máy chủ AI giả lập tại ${AI_STUB} (node apps/api/test/ai-stub-server.js 18766)`);
+      const before = await call('GET', '/ai/providers');
+      if (!before.encryptionConfigured) throw new Error('API chưa có APP_ENCRYPTION_KEY');
+      const g = before.providers.find((p) => p.code === 'GROQ');
+      aiRestore = { groq: { enabled: g.enabled, baseUrl: g.baseUrl, monthlyTokenLimit: g.monthlyTokenLimit, blockOverLimit: g.blockOverLimit }, hadKey: g.hasApiKey, routing: before.routing };
+      if (g.hasApiKey) throw new Error('Groq đã có API Key thật trong database này – không chạy bước AI để tránh ghi đè');
+      await page.goto(`${BASE}/ai-config`);
+      const card = page.getByTestId('provider-GROQ');
+      await card.getByLabel('Địa chỉ API Groq').fill(`${AI_STUB}/oa/v1`);
+      await card.getByLabel('API Key Groq').fill(AI_STUB_KEY);
+      await card.getByRole('button', { name: 'Lưu key' }).click();
+      await card.getByText('…0001').waitFor();
+      if ((await card.getByLabel('API Key Groq').inputValue()) !== '') throw new Error('Ô API Key chưa được xóa sau khi lưu');
+      await card.getByLabel('Bật Groq').check();
+      await card.getByRole('button', { name: 'Lưu cấu hình' }).click();
+      await card.getByText('Đang bật').waitFor();
+      await card.getByRole('button', { name: 'Kiểm tra kết nối' }).click();
+      await card.getByText(/Kết nối thành công – 4 model/).waitFor();
+      const html = await page.content();
+      if (html.includes(AI_STUB_KEY)) throw new Error('API Key xuất hiện trên trang');
+    });
+
+    await step('Cấu hình AI: đánh dấu model đọc ảnh, định tuyến model + dự phòng', async () => {
+      const card = page.getByTestId('provider-GROQ');
+      await card.getByRole('button', { name: 'Sửa stub-vision' }).click();
+      const dlg = page.getByRole('dialog');
+      await dlg.getByLabel('Đọc ảnh (vision)').check();
+      await dlg.getByRole('button', { name: 'Lưu' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      await card.getByRole('row', { name: /stub-vision/ }).getByText('Ảnh').waitFor();
+      await page.getByLabel('Model mặc định').selectOption({ label: 'Groq · stub-ratelimit' });
+      await page.getByLabel('Model dự phòng 1').selectOption({ label: 'Groq · stub-chat' });
+      await page.getByLabel('Model đọc ảnh').selectOption({ label: 'Groq · stub-vision' });
+      await page.getByRole('button', { name: 'Lưu định tuyến' }).click();
+      await page.getByText('Đã lưu').waitFor();
+      await page.screenshot({ path: join(shots, '17-cau-hinh-ai.png'), fullPage: true });
+    });
+
+    await step('Trợ lý AI: hỏi đáp, model chính lỗi 429 → tự chuyển dự phòng', async () => {
+      const proj = await call('POST', '/projects', { name: `[KIỂM THỬ] Dự án AI ${stamp}`, scopeOfWork: 'Thi công mạng LAN 120 điểm, 2 tủ rack' });
+      await call('POST', `/projects/${proj.id}/boq`, {});
+      const ds = await call('GET', '/disciplines');
+      const net = ds.find((d) => d.code === 'NET') ?? ds[0];
+      await call('POST', `/projects/${proj.id}/boq/categories`, { disciplineId: net.id, name: 'Mạng' });
+      const fd = new FormData();
+      fd.append('file', new Blob([makePdf(['YEU CAU: 120 diem mang Cat6, 2 tu rack 42U', ''])], { type: 'application/pdf' }), 'Yeu cau khach hang.pdf');
+      fd.append('isConfidential', 'true');
+      fd.append('category', 'CUSTOMER_REQUEST');
+      const up = await fetch(`${API}/projects/${proj.id}/documents`, { method: 'POST', body: fd });
+      if (!up.ok) throw new Error(`Tải PDF lỗi ${up.status}`);
+      await page.goto(`${BASE}/projects/${proj.id}`);
+      await page.getByRole('link', { name: 'Trợ lý AI' }).click();
+      await page.getByLabel('Tiêu đề hội thoại').fill('Khảo sát mạng');
+      await page.getByRole('button', { name: 'Tạo hội thoại' }).click();
+      await page.getByRole('heading', { name: 'Khảo sát mạng' }).waitFor();
+      await page.getByLabel('Nội dung gửi AI').fill('Dự án gồm những gì?');
+      await page.getByRole('button', { name: 'Gửi' }).click();
+      await page.getByText('STUB trả lời: Dự án gồm những gì?').waitFor();
+      await page.getByText(/Đã thử: stub-ratelimit ✗ RATE_LIMIT → stub-chat ✓/).waitFor();
+    });
+
+    await step('Trợ lý AI: phân tích hồ sơ MẬT – bắt buộc xác nhận, kết quả đánh dấu nguồn', async () => {
+      await page.getByLabel('Gửi kèm Yeu cau khach hang').check();
+      await page.getByLabel('Loại yêu cầu').selectOption('ANALYZE');
+      await page.getByLabel('Nội dung gửi AI').fill('Phân tích yêu cầu khách hàng');
+      await page.getByRole('button', { name: 'Gửi' }).click();
+      const dlg = page.getByRole('dialog', { name: 'Gửi tài liệu mật ra AI bên ngoài?' });
+      await dlg.getByText(/Groq/).waitFor();
+      await dlg.getByRole('button', { name: 'Tôi xác nhận gửi' }).click();
+      const analysis = page.getByTestId('ai-analysis');
+      await analysis.getByText(/Hồ sơ nêu: YEU CAU: 120 diem mang Cat6/).waitFor();
+      await analysis.getByText('Lấy từ hồ sơ · trang 1').waitFor();
+      await analysis.getByText('Câu hỏi cần khảo sát').waitFor();
+      await page.getByText(/Trang 2 không có lớp chữ/).first().waitFor();
+    });
+
+    await step('Trợ lý AI: đề xuất BOQ chờ duyệt → duyệt thành dòng BOQ không giá', async () => {
+      await page.getByLabel('Loại yêu cầu').selectOption('BOQ_SUGGEST');
+      await page.getByLabel('Nội dung gửi AI').fill('Đề xuất hạng mục mạng');
+      await page.getByRole('button', { name: 'Gửi' }).click();
+      await page.getByRole('dialog', { name: 'Gửi tài liệu mật ra AI bên ngoài?' }).getByRole('button', { name: 'Tôi xác nhận gửi' }).click();
+      const sug = page.getByTestId('ai-suggestions');
+      await sug.getByText('Đề xuất BOQ chờ duyệt (3)').or(page.getByText('Đề xuất BOQ chờ duyệt (3)')).first().waitFor();
+      await sug.getByText(/AI ghi khối lượng nhưng không nêu cơ sở – đã bỏ/).waitFor();
+      if (await sug.getByText(/12000|12\.000/).count()) throw new Error('Đề xuất có giá');
+      await page.screenshot({ path: join(shots, '18-tro-ly-ai.png'), fullPage: true });
+      const row = sug.locator('div.rounded', { hasText: 'Tủ rack 42U' }).first();
+      await row.getByRole('button', { name: 'Duyệt → BOQ' }).click();
+      const dlg = page.getByRole('dialog', { name: 'Duyệt đề xuất → dòng BOQ (Nháp)' });
+      await dlg.getByLabel('Cơ sở khối lượng').fill('Hồ sơ yêu cầu trang 1: 2 tủ rack 42U');
+      await dlg.getByRole('button', { name: 'Thêm vào BOQ' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      await sug.getByText('Đã thêm vào BOQ').waitFor();
+      await page.getByRole('link', { name: 'Mở BOQ' }).click();
+      await page.getByText('Tủ rack 42U').first().waitFor();
+    });
+
+    await step('Nhật ký sử dụng AI ghi cả lần lỗi và lần dự phòng', async () => {
+      await page.goto(`${BASE}/ai-config`);
+      await page.getByText('RATE_LIMIT').first().waitFor();
+      await page.getByText('dự phòng').first().waitFor();
+    });
+  } finally {
+    // Trả cấu hình AI về như trước khi kiểm thử (không để provider trỏ vào máy chủ giả lập)
+    if (aiRestore) {
+      await call('PUT', '/ai/routing', aiRestore.routing.primaryModelId ? aiRestore.routing : { primaryModelId: null, fallbackModelIds: [], visionModelId: null }).catch(() => call('PUT', '/ai/routing', { primaryModelId: null, fallbackModelIds: [], visionModelId: null }));
+      if (!aiRestore.hadKey) await call('DELETE', '/ai/providers/GROQ/key').catch(() => {});
+      await call('PUT', '/ai/providers/GROQ', { ...aiRestore.groq, enabled: false }).catch(() => {});
+    }
+  }
+
   await step('Module chưa triển khai hiển thị thông báo trung thực', async () => {
-    await page.goto(`${BASE}/modules/ai-config`);
+    await page.goto(`${BASE}/modules/design`);
     await page.getByText('Module này chưa được triển khai.').waitFor();
   });
 

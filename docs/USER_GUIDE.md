@@ -119,5 +119,18 @@ Menu **Dự toán** liệt kê dự toán mọi dự án; **Phân tích lợi nh
 
 Lưu ý: file Excel chứa số (không phải công thức); dấu phân cách hàng nghìn hiển thị theo cài đặt vùng của máy.
 
+## 9e. AI (Sprint 6)
+
+**Cấu hình AI** (menu Cấu hình AI – xem chi tiết [AI_PROVIDER_GUIDE.md](AI_PROVIDER_GUIDE.md)): dán API Key → Lưu key; tick Bật provider → Lưu cấu hình; bấm Kiểm tra kết nối để lấy danh sách model; bấm Sửa ở model để đánh dấu năng lực (đọc ảnh…) và giá tham khảo; chọn model mặc định, model dự phòng, model đọc ảnh → Lưu định tuyến. Nhật ký sử dụng ở cuối trang.
+
+**AI Project Assistant** (menu hoặc nút “Trợ lý AI” trên trang dự án):
+1. Chọn dự án, tạo hội thoại.
+2. (Tùy chọn) Tick tài liệu cần gửi kèm (PDF/ảnh). PDF: “Chữ trích” (nhanh, cần PDF có lớp chữ) hoặc “Ảnh trang” (cần model đọc ảnh); ô Trang để chọn trang, VD `1,3`.
+3. Chọn loại yêu cầu: **Hỏi đáp**, **Phân tích yêu cầu dự án** (8 mục: tóm tắt, phạm vi, nhóm hạng mục, thông tin thiếu, câu hỏi khảo sát, đề xuất phương án, rủi ro, tiến độ sơ bộ) hoặc **Đề xuất hạng mục BOQ**. Nhập nội dung → Gửi (Ctrl+Enter).
+4. Tài liệu mật gửi tới AI bên ngoài: hệ thống hỏi xác nhận trước khi gửi.
+5. Mỗi ý trong kết quả có nhãn nguồn: **Lấy từ hồ sơ** (kèm trang), **Người dùng nhập**, **AI suy luận**, **Chưa xác minh**. “Lấy từ hồ sơ” chỉ hợp lệ khi có gửi hồ sơ – nếu không, hệ thống tự hạ thành “Chưa xác minh”.
+6. Đề xuất BOQ nằm ở cột phải, trạng thái **chờ duyệt**, không có giá. Bấm **Duyệt → BOQ**, chọn nhóm BOQ, sửa tên/ĐVT; khối lượng chỉ ghi khi có cơ sở (bắt buộc nhập cơ sở). Dòng BOQ tạo ra ở trạng thái Nháp, chưa có giá vốn, nguồn “AI đề xuất – người dùng duyệt”. Bấm **Bỏ** để từ chối.
+7. Khi model chính lỗi (hết quota, quá tải…) hệ thống tự thử model dự phòng và hiện “Đã thử: …”.
+
 ## 10. Cài đặt hệ thống
 Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu. Nhập **thông tin doanh nghiệp** và logo (dùng cho file xuất). Khai báo **thuế suất VAT** (mã, tên, loại: có thuế suất / 0% / không chịu thuế). Thuế suất đã dùng trong dự toán không đổi được tỷ lệ – tạo mã mới và ngừng dùng mã cũ.
