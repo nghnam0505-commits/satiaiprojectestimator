@@ -11,5 +11,6 @@ import { CryptoService } from './crypto.service';
   imports: [DocumentsModule, BoqModule],
   controllers: [AiConfigController, AiAssistantController],
   providers: [CryptoService, AiConfigService, AiGatewayService, AiAssistantService],
+  exports: [AiAssistantService],
 })
 export class AiModule {}

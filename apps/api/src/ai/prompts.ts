@@ -35,4 +35,18 @@ Chỉ trả về MỘT đối tượng JSON hợp lệ, không thêm chữ nào 
 {"items":[{"discipline":"mã bộ môn trong danh sách được cung cấp","category":"tên nhóm","itemType":"MATERIAL|EQUIPMENT|LABOR|CONSUMABLE|SERVICE|WORK_PACKAGE","name":"...","description":"thông số kỹ thuật","unit":"đơn vị tính","quantity":null,"quantityBasis":null,"origin":"EXTRACTED|USER_INPUT|INFERRED|UNVERIFIED","source":"nguồn hoặc null"}],
 "notes":[{"text":"lưu ý / điểm cần xác minh","origin":"INFERRED","source":null}]}`,
   },
+  DESIGN: {
+    name: 'Soạn nháp phương án thiết kế theo bộ môn',
+    systemPrompt: `${COMMON}
+Nhiệm vụ: soạn NHÁP phương án thiết kế cho MỘT bộ môn của dự án (được nêu trong thông tin dự án). Bản nháp sẽ được kỹ sư xem xét, sửa và duyệt – bạn KHÔNG duyệt phương án.
+KHÔNG ghi giá. Chỉ ghi "quantity" khi có cơ sở rõ ràng (đếm/đo từ hồ sơ hoặc người dùng cung cấp) và ghi cơ sở vào "quantityBasis"; nếu không thì "quantity": null.
+Với bộ môn điện: liệt kê trong "engineeringChecks" các nội dung kỹ sư phải tính/kiểm tra (công suất, dòng điện, tiết diện dây, sụt áp, CB, tiếp địa, khả năng chịu tải).
+Chỉ trả về MỘT đối tượng JSON hợp lệ, không thêm chữ nào khác:
+{"summary":"tóm tắt phương án",
+"requirements":[P],"solution":[P],"standards":[P],"constructionSteps":[P],"risks":[P],"engineeringChecks":[P],
+"items":[{"name":"...","spec":"thông số kỹ thuật","itemType":"MATERIAL|EQUIPMENT|LABOR|CONSUMABLE|SERVICE|WORK_PACKAGE","unit":"đơn vị","quantity":null,"quantityBasis":null,"origin":"EXTRACTED|USER_INPUT|INFERRED|UNVERIFIED","source":null}],
+"schedule":[{"phase":"giai đoạn","durationDays":null,"note":null,"origin":"INFERRED"}]}
+trong đó P = {"text": "...", "origin": "EXTRACTED|USER_INPUT|INFERRED|UNVERIFIED", "source": "tên file, trang… hoặc null"}.
+"standards": chỉ nêu tiêu chuẩn/quy chuẩn khi chắc chắn tên và số hiệu; nếu không chắc, đánh dấu UNVERIFIED.`,
+  },
 };

@@ -10,6 +10,14 @@ import { AuditService } from '../audit/audit.service';
 import { CurrentUserService } from '../common/current-user.service';
 
 type Tx = Prisma.TransactionClient;
+/** Nguồn gốc dòng BOQ được người dùng duyệt từ AI / phương án thiết kế */
+export interface ItemOrigin {
+  sourceType: 'AI_SUGGESTION' | 'DESIGN';
+  reference: string;
+  method: string;
+  note: string | null;
+  afterCreate: (tx: Tx, itemIds: string[], userId: string | null) => Promise<void>;
+}
 const LOCKED = 'Dòng đã duyệt bị khóa – cần mở khóa (có lý do) trước khi sửa hoặc xóa';
 
 function calc<T>(fn: () => T): T {
@@ -85,7 +93,7 @@ export class BoqService {
         items: {
           where: { deletedAt: null },
           orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
-          include: { sources: { orderBy: { createdAt: 'asc' } }, material: { select: { id: true, code: true, name: true, unit: { select: { name: true } } } }, norm: { select: { id: true, code: true, version: true, name: true, unit: true, baseUnit: true } } },
+          include: { sources: { orderBy: { createdAt: 'asc' } }, material: { select: { id: true, code: true, name: true, unit: { select: { name: true } } } }, norm: { select: { id: true, code: true, version: true, name: true, unit: true, baseUnit: true } }, laborRate: { select: { id: true, code: true, version: true, name: true, unit: true, rate: true } } },
         },
         revisions: { orderBy: { revisionNo: 'desc' }, select: { id: true, revisionNo: true, note: true, totalCost: true, itemCount: true, createdAt: true } },
       },
@@ -148,29 +156,47 @@ export class BoqService {
 
   // ───────── Dòng BOQ ─────────
   /**
-   * `fromAi`: dòng tạo từ đề xuất AI đã được người dùng duyệt – ghi nguồn AI_SUGGESTION và chạy `afterCreate` trong cùng giao dịch.
+   * `origin`: dòng tạo từ đề xuất AI / phương án thiết kế đã được người dùng duyệt – ghi nguồn tương ứng và chạy `afterCreate` trong cùng giao dịch.
    */
-  async createItem(projectId: string, input: BoqItemInput, fromAi?: { reference: string; note: string | null; afterCreate: (tx: Tx, itemId: string, userId: string | null) => Promise<void> }) {
+  async createItem(projectId: string, input: BoqItemInput, origin?: ItemOrigin) {
     const sheet = await this.sheetByProject(projectId);
     const userId = await this.currentUser.getId();
     return this.prisma.$transaction(async (tx) => {
-      await this.assertCategory(tx, sheet.id, input.categoryId);
-      const data = await this.buildItemData(tx, input);
-      const code = await this.nextCode(tx, sheet.id);
-      const item = await tx.boqItem.create({
-        data: { ...data, sheetId: sheet.id, code, sourceType: fromAi ? 'AI_SUGGESTION' : input.formulaType === 'DRAWING' ? 'DRAWING' : 'MANUAL', sortOrder: await this.nextSort(tx, input.categoryId), createdBy: userId, updatedBy: userId },
-      });
-      if (input.formulaType === 'DRAWING') {
-        await tx.boqItemSource.create({ data: { itemId: item.id, sourceType: 'DRAWING', reference: input.drawingRef, method: 'Người dùng đo/đếm trên bản vẽ', verificationStatus: 'USER_ENTERED', createdBy: userId } });
-      }
-      if (fromAi) {
-        await tx.boqItemSource.create({ data: { itemId: item.id, sourceType: 'AI_SUGGESTION', reference: fromAi.reference.slice(0, 255), method: 'AI đề xuất – người dùng duyệt', verificationStatus: 'USER_CONFIRMED', note: fromAi.note?.slice(0, 1000) ?? null, createdBy: userId } });
-        await fromAi.afterCreate(tx, item.id, userId);
-      }
+      const item = await this.insertItem(tx, sheet.id, input, userId, origin);
+      if (origin) await origin.afterCreate(tx, [item.id], userId);
       await this.touch(tx, sheet.id, userId);
-      await this.audit.log({ entityType: 'boq_item', entityId: item.id, action: 'CREATE', after: item, userId }, tx);
       return item;
     });
+  }
+
+  /** Tạo nhiều dòng trong MỘT giao dịch (chuyển phương án thiết kế sang BOQ) – lỗi một dòng thì không dòng nào được tạo. */
+  async createItemsBatch(projectId: string, inputs: { input: BoqItemInput; note: string | null }[], origin: ItemOrigin) {
+    const sheet = await this.sheetByProject(projectId);
+    const userId = await this.currentUser.getId();
+    return this.prisma.$transaction(async (tx) => {
+      const items: BoqItem[] = [];
+      for (const { input, note } of inputs) items.push(await this.insertItem(tx, sheet.id, input, userId, { ...origin, note }));
+      await origin.afterCreate(tx, items.map((i) => i.id), userId);
+      await this.touch(tx, sheet.id, userId);
+      return items;
+    });
+  }
+
+  private async insertItem(tx: Tx, sheetId: string, input: BoqItemInput, userId: string | null, origin?: Omit<ItemOrigin, 'afterCreate'>) {
+    await this.assertCategory(tx, sheetId, input.categoryId);
+    const data = await this.buildItemData(tx, input);
+    const code = await this.nextCode(tx, sheetId);
+    const item = await tx.boqItem.create({
+      data: { ...data, sheetId, code, sourceType: origin ? origin.sourceType : input.formulaType === 'DRAWING' ? 'DRAWING' : 'MANUAL', sortOrder: await this.nextSort(tx, input.categoryId), createdBy: userId, updatedBy: userId },
+    });
+    if (input.formulaType === 'DRAWING') {
+      await tx.boqItemSource.create({ data: { itemId: item.id, sourceType: 'DRAWING', reference: input.drawingRef, method: 'Người dùng đo/đếm trên bản vẽ', verificationStatus: 'USER_ENTERED', createdBy: userId } });
+    }
+    if (origin) {
+      await tx.boqItemSource.create({ data: { itemId: item.id, sourceType: origin.sourceType, reference: origin.reference.slice(0, 255), method: origin.method, verificationStatus: 'USER_CONFIRMED', note: origin.note?.slice(0, 1000) ?? null, createdBy: userId } });
+    }
+    await this.audit.log({ entityType: 'boq_item', entityId: item.id, action: 'CREATE', after: item, userId }, tx);
+    return item;
   }
 
   async updateItem(projectId: string, itemId: string, input: BoqItemInput) {
@@ -206,7 +232,7 @@ export class BoqService {
     if (input.name !== undefined) data.name = input.name;
     if ('unitName' in input) {
       data.unitName = input.unitName ?? null;
-      if (before.costSource === 'LIBRARY_QUOTE' && unitCode(input.unitName ?? '') !== unitCode(before.unitName ?? '')) {
+      if ((before.costSource === 'LIBRARY_QUOTE' || before.costSource === 'LABOR_RATE') && unitCode(input.unitName ?? '') !== unitCode(before.unitName ?? '')) {
         throw new BadRequestException('Dòng đang lấy giá theo thư viện – không đổi đơn vị tính tại đây');
       }
     }
@@ -221,13 +247,13 @@ export class BoqService {
     if (input.unitCost !== undefined) {
       if (input.unitCost === '') {
         unitCost = null;
-        Object.assign(data, { unitCost: null, costSource: 'NONE', supplierQuoteId: null, costNote: null });
+        Object.assign(data, { unitCost: null, costSource: 'NONE', supplierQuoteId: null, laborRateId: null, costNote: null });
       } else {
         const note = input.costNote ?? (before.costSource === 'MANUAL' ? before.costNote : null);
         if (!note) throw new BadRequestException('Ghi nguồn của giá vốn nhập tay (cột Nguồn giá)');
         unitCost = new Prisma.Decimal(input.unitCost).toDecimalPlaces(4).toString();
         if (new Prisma.Decimal(unitCost).isNegative()) throw new BadRequestException('Giá vốn không được âm');
-        Object.assign(data, { unitCost: dec(unitCost), costSource: 'MANUAL', supplierQuoteId: null, costNote: note });
+        Object.assign(data, { unitCost: dec(unitCost), costSource: 'MANUAL', supplierQuoteId: null, laborRateId: null, costNote: note });
       }
     } else if ('costNote' in input && before.costSource === 'MANUAL') {
       if (!input.costNote) throw new BadRequestException('Ghi nguồn của giá vốn nhập tay');
@@ -308,9 +334,24 @@ export class BoqService {
         });
         changed++;
       }
+      // Đơn giá nhân công: chuyển sang phiên bản đang dùng + đã xác nhận mới nhất của cùng mã (cùng đơn vị)
+      const labor = await tx.boqItem.findMany({ where: { sheetId: sheet.id, deletedAt: null, status: 'DRAFT', costSource: 'LABOR_RATE', laborRateId: { not: null } }, include: { laborRate: true } });
+      for (const i of labor) {
+        const latest = await tx.laborRate.findFirst({ where: { code: i.laborRate!.code, isActive: true, confirmedAt: { not: null } }, orderBy: { version: 'desc' } });
+        if (!latest || unitCode(latest.unit) !== unitCode(i.laborRate!.unit)) {
+          missing.push(i.code);
+          continue;
+        }
+        if (latest.id === i.laborRateId) continue;
+        await tx.boqItem.update({
+          where: { id: i.id },
+          data: { unitCost: latest.rate, laborRateId: latest.id, costNote: laborNote(latest), costAmount: dec(boqLineCost(i.quantity?.toString() ?? null, latest.rate.toString())), updatedBy: userId },
+        });
+        changed++;
+      }
       if (changed) await this.touch(tx, sheet.id, userId);
       await this.audit.log({ entityType: 'boq_sheet', entityId: sheet.id, action: 'REFRESH_COSTS', after: { changed, missing }, userId }, tx);
-      return { checked: items.length, changed, missing };
+      return { checked: items.length + labor.length, changed, missing };
     });
   }
 
@@ -500,6 +541,7 @@ export class BoqService {
     let unitCost: string | null = null;
     let supplierQuoteId: string | null = null;
     let costNote: string | null = input.costNote ?? null;
+    let laborRateId: string | null = null;
     if (input.costSource === 'LIBRARY_QUOTE') {
       if (unitName && unitCode(unitName) !== material!.unit.code) {
         throw new BadRequestException(`Đơn vị dòng (${unitName}) khác đơn vị vật tư (${material!.unit.name}) – không lấy giá thư viện được`);
@@ -510,6 +552,17 @@ export class BoqService {
       unitCost = q.unitCost.toString();
       supplierQuoteId = q.id;
       costNote = quoteNote(q);
+    } else if (input.costSource === 'LABOR_RATE') {
+      const lr = await tx.laborRate.findUnique({ where: { id: input.laborRateId! } });
+      if (!lr || !lr.isActive) throw new BadRequestException('Đơn giá nhân công không tồn tại hoặc đã ngừng dùng');
+      if (!lr.confirmedAt) throw new BadRequestException(`Đơn giá nhân công ${lr.code} v${lr.version} chưa được xác nhận – không dùng được trong BOQ`);
+      if (unitName && unitCode(unitName) !== unitCode(lr.unit)) {
+        throw new BadRequestException(`Đơn vị dòng (${unitName}) khác đơn vị của đơn giá nhân công (${lr.unit})`);
+      }
+      unitName = lr.unit;
+      unitCost = lr.rate.toString();
+      laborRateId = lr.id;
+      costNote = laborNote(lr);
     } else if (input.costSource === 'MANUAL') {
       unitCost = new Prisma.Decimal(input.unitCost!).toDecimalPlaces(4).toString();
     } else {
@@ -524,7 +577,7 @@ export class BoqService {
       factor: usesFactor ? new Prisma.Decimal(input.factor!) : null, factorConfirmed: usesFactor ? input.factorConfirmed : false,
       // Nhập tay / theo bản vẽ không hệ số: không có phép tính → không lưu diễn giải (nguồn bản vẽ nằm ở bảng nguồn).
       formulaText: evaluated && (usesFactor || (input.formulaType !== 'MANUAL' && input.formulaType !== 'DRAWING')) ? evaluated.expression : null, unitCost: dec(unitCost), costSource: input.costSource, supplierQuoteId, costNote,
-      costAmount: dec(calc(() => boqLineCost(quantity, unitCost))), note: input.note ?? null, normId,
+      costAmount: dec(calc(() => boqLineCost(quantity, unitCost))), note: input.note ?? null, normId, laborRateId,
     };
   }
 
@@ -560,6 +613,10 @@ export class BoqService {
   private touch(tx: Tx, sheetId: string, userId: string | null) {
     return tx.boqSheet.update({ where: { id: sheetId }, data: { version: { increment: 1 }, updatedBy: userId } });
   }
+}
+
+function laborNote(r: { code: string; version: number; referenceSource: string }) {
+  return `Đơn giá nhân công ${r.code} v${r.version} – ${r.referenceSource}`.slice(0, 500);
 }
 
 function quoteNote(q: { quoteDate: Date; supplier: { name: string } | null }) {

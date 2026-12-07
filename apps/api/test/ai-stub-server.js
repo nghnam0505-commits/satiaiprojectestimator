@@ -27,6 +27,25 @@ function answer(system, parts) {
       schedule: [{ text: 'Thi công 10 ngày', origin: 'INFERRED', source: null }],
     });
   }
+  if (system.includes('"engineeringChecks"')) {
+    if (all.includes('SAI_DINH_DANG')) return 'Xin lỗi, tôi không trả JSON được.';
+    const elec = /BỘ MÔN CẦN SOẠN PHƯƠNG ÁN: ELECTRICAL/.test(system);
+    return JSON.stringify({
+      summary: elec ? 'Cấp điện cho văn phòng từ tủ điện tổng' : 'Hệ thống mạng LAN cho văn phòng',
+      requirements: [{ text: hasDoc ? `Hồ sơ nêu: ${docMatch ? docMatch[2].slice(0, 80) : 'ảnh bản vẽ'}` : 'Văn phòng 2 tầng', origin: 'EXTRACTED', source: docSrc }],
+      solution: [elec ? { text: 'Dùng cáp CV 4mm² cho ổ cắm', origin: 'INFERRED', source: null } : { text: 'Cáp Cat6, tủ rack 42U', origin: 'INFERRED', source: null }, 'Chuỗi thay cho đối tượng'],
+      standards: [{ text: 'TCVN 9207:2012', origin: 'UNVERIFIED', source: null }],
+      constructionSteps: [{ text: 'Khảo sát – kéo cáp – lắp thiết bị – đo kiểm', origin: 'INFERRED', source: null }],
+      risks: [{ text: 'Thi công trong giờ làm việc', origin: 'INFERRED', source: null }],
+      engineeringChecks: [],
+      items: [
+        { name: elec ? 'Cáp điện CV 4mm²' : 'Cáp mạng Cat6 UTP', spec: '4 đôi', itemType: 'MATERIAL', unit: 'm', quantity: 3000, quantityBasis: null, unitPrice: 12000, origin: 'INFERRED' },
+        { name: 'Tủ rack 42U', spec: '600x1000', itemType: 'EQUIPMENT', unit: 'cái', quantity: 2, quantityBasis: 'Người dùng nêu 2 tủ', origin: 'USER_INPUT', source: null, cost: 99 },
+        { name: '' },
+      ],
+      schedule: [{ phase: 'Kéo cáp', durationDays: 5, origin: 'INFERRED' }, { phase: 'Lắp đặt, đo kiểm', durationDays: '3', origin: 'INFERRED' }, { phase: 'Bàn giao', durationDays: -1 }],
+    });
+  }
   if (system.includes('"quantityBasis"')) {
     return '```json\n' + JSON.stringify({
       items: [

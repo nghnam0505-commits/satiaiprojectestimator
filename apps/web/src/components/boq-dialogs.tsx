@@ -170,7 +170,7 @@ export function UnlockDialog({ open, onClose, projectId, itemIds, onSaved }: { o
   );
 }
 
-const SOURCE_LABEL: Record<BoqItemSource['sourceType'], string> = { MANUAL: 'Nhập tay', EXCEL_IMPORT: 'Import Excel', DRAWING: 'Bản vẽ', AI_SUGGESTION: 'AI đề xuất' };
+const SOURCE_LABEL: Record<BoqItemSource['sourceType'], string> = { MANUAL: 'Nhập tay', EXCEL_IMPORT: 'Import Excel', DRAWING: 'Bản vẽ', AI_SUGGESTION: 'AI đề xuất', DESIGN: 'Phương án thiết kế' };
 const VERIFY: Record<string, string> = { UNVERIFIED: 'Chưa kiểm tra', USER_ENTERED: 'Người dùng nhập', USER_CONFIRMED: 'Người dùng đã xác nhận' };
 
 /** Truy vết: nguồn khối lượng, nguồn giá, lịch sử duyệt và thay đổi của một dòng. */

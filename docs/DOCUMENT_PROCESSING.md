@@ -61,10 +61,18 @@ Kết quả với file mẫu SatiGroup (sheet `21.10`): đọc > 50 hạng mục
 
 - `POST /pdf/text` (pypdf): lấy **lớp chữ** của từng trang; trang không có chữ (`has_text: false`, thường là bản scan) được báo rõ – hệ thống **không** đoán nội dung.
 - `POST /pdf/render` (pypdfium2): ảnh PNG một trang để gửi model AI có khả năng đọc ảnh (người dùng chọn chế độ “Ảnh trang”).
-- Chưa có OCR (`pdf_ocr: false` trong `/health`). Trang scan chỉ đọc được qua model vision do người dùng cấu hình.
+- OCR thêm ở Sprint 7 (xem §5b). Trang scan đọc được bằng OCR hoặc qua model vision do người dùng cấu hình.
 - Chỉ đọc khi người dùng chọn tài liệu và bấm gửi trong AI Project Assistant; nội dung gửi AI được ghi trong tin nhắn (tài liệu, phiên bản, trang, chế độ).
+
+## 5b. OCR (Sprint 7)
+
+- `POST /pdf/ocr` (render trang 200 dpi, cạnh dài ≤ 2800 px → Tesseract `vie+eng`, ≤ 20 trang/lần; API giới hạn 10 trang) và `POST /image/ocr` (JPG/PNG, thu nhỏ nếu quá lớn).
+- Trả chữ theo dòng, số từ, **độ tin cậy trung bình** (0–100) và số từ dưới ngưỡng 60. `/health` báo `pdf_ocr`/`image_ocr` theo việc máy chủ có Tesseract hay không; thiếu Tesseract → 503 với thông báo cần cài gói.
+- Chạy cục bộ trong container document-processor (gói `tesseract-ocr`, `tesseract-ocr-vie`) – không gửi tài liệu ra ngoài.
+- Khi gửi cho AI ở chế độ OCR: chữ được ghi rõ “OCR, độ tin cậy …%, cần kiểm tra”; ghi chú tài liệu liệt kê trang có độ tin cậy thấp. AI soạn phương án vẫn được đánh dấu nguồn “Lấy từ hồ sơ” nhưng người dùng phải đối chiếu bản gốc.
+- Giới hạn: chữ viết tay, ký hiệu/kích thước trên bản vẽ, bảng nhiều cột thường sai hoặc xáo trộn; chưa nhận dạng bảng có cấu trúc.
 
 ## 4. Kế hoạch
 - S2: import có mapping, dùng báo cáo này làm bước 1.
 - S6: PDF (pdfplumber/PyMuPDF: văn bản, bảng, render trang), ảnh → AI vision (chỉ khi người dùng bấm phân tích, cảnh báo tài liệu mật).
-- S7: DXF (layer, block, polyline, line, text, dimension, đơn vị `$INSUNITS`), DWG → DXF qua ODA; mọi dữ liệu trích xuất lưu `extraction_sources` (file, phiên bản, trang/sheet/layer, vị trí, phương pháp, độ tin cậy, trạng thái xác minh).
+- S7: OCR PDF scan/ảnh (đã làm, §5b). S8: DXF (layer, block, polyline, line, text, dimension, đơn vị `$INSUNITS`), DWG → DXF qua ODA; mọi dữ liệu trích xuất lưu `extraction_sources` (file, phiên bản, trang/sheet/layer, vị trí, phương pháp, độ tin cậy, trạng thái xác minh).

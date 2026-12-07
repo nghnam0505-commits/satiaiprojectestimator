@@ -21,7 +21,7 @@ export type CompanySettings = z.infer<typeof companySettingsSchema>;
 
 // ───────── Báo giá khách hàng ─────────
 export const QUOTATION_STATUS = { DRAFT: 'Nháp', ISSUED: 'Đã phát hành', CANCELLED: 'Đã hủy' } as const;
-export const EXPORT_DOC_TYPES = { BOQ: 'BOQ chi tiết', INTERNAL_ESTIMATE: 'Dự toán nội bộ', QUOTATION: 'Báo giá khách hàng' } as const;
+export const EXPORT_DOC_TYPES = { BOQ: 'BOQ chi tiết', INTERNAL_ESTIMATE: 'Dự toán nội bộ', QUOTATION: 'Báo giá khách hàng', TECHNICAL_PROPOSAL: 'Thuyết minh kỹ thuật', CONSTRUCTION_PLAN: 'Kế hoạch thi công' } as const;
 export const EXPORT_FORMATS = ['XLSX', 'DOCX', 'PDF'] as const;
 export type ExportFormatCode = (typeof EXPORT_FORMATS)[number];
 

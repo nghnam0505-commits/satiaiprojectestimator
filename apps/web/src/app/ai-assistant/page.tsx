@@ -3,12 +3,13 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, FileText, ImageIcon, Lock, Plus, Send, ShieldAlert, Trash2, User } from 'lucide-react';
+import { Bot, Plus, Send, ShieldAlert, Trash2, User } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import type {
-  AiBoqPayload, AiConversation, AiConversationDetail, AiMessage, AiOrigin, AiPoint, AiSendResponse, AiSuggestion, AiTask, BoqItemType, BoqSheet, Paged, Project, ProjectDocument,
+  AiBoqPayload, AiConversation, AiConversationDetail, AiMessage, AiOrigin, AiPoint, AiSendResponse, AiSuggestion, AiTask, BoqItemType, BoqSheet, Paged, Project,
 } from '@/lib/types';
+import { ATTACH_MODE_LABEL, AttachmentPicker, toAttachments, type Attach } from '@/components/ai-attachments';
 import { PageHeader } from '@/components/page-header';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -30,8 +31,6 @@ const SECTIONS: [string, string][] = [
 ];
 const ITEM_TYPES: Record<BoqItemType, string> = { MATERIAL: 'Vật tư', EQUIPMENT: 'Thiết bị', LABOR: 'Nhân công', CONSUMABLE: 'Vật tư phụ', SERVICE: 'Dịch vụ', WORK_PACKAGE: 'Gói công việc' };
 
-type Attach = { mode: 'TEXT' | 'IMAGE'; pages: string };
-const parsePages = (s: string) => [...new Set(s.split(/[,\s]+/).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0))];
 
 function OriginBadge({ o, source }: { o: AiOrigin; source?: string | null }) {
   return <Badge tone={ORIGIN[o].tone} title={source ?? undefined} className="ml-1 shrink-0">{ORIGIN[o].label}{source ? ` · ${source}` : ''}</Badge>;
@@ -67,7 +66,6 @@ function AssistantInner() {
 function Workspace({ projectId, convId, onConv }: { projectId: string; convId: string; onConv: (c: string) => void }) {
   const qc = useQueryClient();
   const convs = useQuery({ queryKey: ['ai-convs', projectId], queryFn: () => api<AiConversation[]>(`/ai/conversations?projectId=${projectId}`) });
-  const docs = useQuery({ queryKey: ['documents', projectId], queryFn: () => api<ProjectDocument[]>(`/projects/${projectId}/documents`) });
   const conv = useQuery({ queryKey: ['ai-conv', convId], queryFn: () => api<AiConversationDetail>(`/ai/conversations/${convId}`), enabled: !!convId });
   const [title, setTitle] = useState('');
   const [attach, setAttach] = useState<Record<string, Attach>>({});
@@ -80,7 +78,6 @@ function Workspace({ projectId, convId, onConv }: { projectId: string; convId: s
     mutationFn: () => api(`/ai/conversations/${convId}?confirm=true`, { method: 'DELETE' }),
     onSuccess: () => { setConfirmDelete(false); qc.invalidateQueries({ queryKey: ['ai-convs', projectId] }); onConv(''); },
   });
-  const usable = (docs.data ?? []).filter((d) => d.latestVersion && ['pdf', 'png', 'jpg', 'jpeg'].includes(d.latestVersion.extension));
   return (
     <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_340px]">
       {/* Cột trái: hội thoại + tài liệu */}
@@ -109,37 +106,7 @@ function Workspace({ projectId, convId, onConv }: { projectId: string; convId: s
         <Card>
           <CardHeader><CardTitle>Tài liệu gửi kèm</CardTitle></CardHeader>
           <CardContent className="space-y-2 p-3">
-            <p className="text-xs text-slate-500">Chỉ gửi khi bạn chọn và bấm gửi. PDF: gửi chữ trích từ trang, hoặc ảnh trang (cần model đọc ảnh). Tài liệu <Lock className="inline h-3 w-3 text-red-600" /> mật sẽ hỏi xác nhận trước khi gửi ra AI bên ngoài.</p>
-            {docs.isLoading && <Loading />}
-            {usable.length === 0 && !docs.isLoading && <p className="text-xs text-slate-500">Dự án chưa có PDF/ảnh. <Link className="text-accent hover:underline" href={`/projects/${projectId}`}>Tải hồ sơ</Link></p>}
-            {usable.map((d) => {
-              const a = attach[d.id];
-              const isImg = d.latestVersion!.extension !== 'pdf';
-              return (
-                <div key={d.id} className="rounded border border-slate-100 p-2 text-sm">
-                  <label className="flex items-start gap-2">
-                    <input type="checkbox" checked={!!a} aria-label={`Gửi kèm ${d.title}`} onChange={(e) => setAttach((s) => {
-                      const n = { ...s };
-                      if (e.target.checked) n[d.id] = { mode: isImg ? 'IMAGE' : 'TEXT', pages: '' }; else delete n[d.id];
-                      return n;
-                    })} />
-                    <span className="min-w-0">
-                      {isImg ? <ImageIcon className="mr-1 inline h-3.5 w-3.5" /> : <FileText className="mr-1 inline h-3.5 w-3.5" />}
-                      {d.title}{d.isConfidential && <Lock className="ml-1 inline h-3.5 w-3.5 text-red-600" aria-label="Tài liệu mật" />}
-                      <span className="block text-xs text-slate-400">v{d.latestVersion!.versionNo} · {d.latestVersion!.originalFileName}</span>
-                    </span>
-                  </label>
-                  {a && !isImg && (
-                    <div className="mt-2 grid grid-cols-2 gap-1">
-                      <Select value={a.mode} onChange={(e) => setAttach({ ...attach, [d.id]: { ...a, mode: e.target.value as Attach['mode'] } })} aria-label="Cách gửi">
-                        <option value="TEXT">Chữ trích</option><option value="IMAGE">Ảnh trang</option>
-                      </Select>
-                      <Input placeholder="Trang: 1,2" value={a.pages} onChange={(e) => setAttach({ ...attach, [d.id]: { ...a, pages: e.target.value } })} aria-label="Trang" />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            <AttachmentPicker projectId={projectId} value={attach} onChange={setAttach} />
           </CardContent>
         </Card>
       </div>
@@ -189,7 +156,7 @@ function Chat({ conv, attach }: { conv: AiConversationDetail; attach: Record<str
       method: 'POST',
       json: {
         task, content, confirmConfidential: confirm,
-        attachments: Object.entries(attach).map(([documentId, a]) => ({ documentId, mode: a.mode, ...(parsePages(a.pages).length ? { pages: parsePages(a.pages) } : {}) })),
+        attachments: toAttachments(attach),
       },
     }),
     onSuccess: (r) => { setLast(r); setContent(''); setConfidential(null); qc.invalidateQueries({ queryKey: ['ai-conv', conv.id] }); qc.invalidateQueries({ queryKey: ['ai-convs', conv.projectId] }); },
@@ -249,7 +216,7 @@ function MessageBubble({ m }: { m: AiMessage }) {
         {m.attachments?.length > 0 && (
           <ul className="mt-1 space-y-0.5 text-xs text-slate-500">
             {m.attachments.map((a) => (
-              <li key={a.documentId}>📎 {a.fileName} (v{a.versionNo}) · {a.mode === 'IMAGE' ? 'ảnh' : 'chữ'}{a.pages.length ? ` · trang ${a.pages.join(', ')}` : ''}{a.notes.map((n) => <span key={n} className="block text-amber-700">{n}</span>)}</li>
+              <li key={a.documentId}>📎 {a.fileName} (v{a.versionNo}) · {ATTACH_MODE_LABEL[a.mode]}{a.pages.length ? ` · trang ${a.pages.join(', ')}` : ''}{a.notes.map((n) => <span key={n} className="block text-amber-700">{n}</span>)}</li>
             ))}
           </ul>
         )}

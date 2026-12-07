@@ -10,6 +10,7 @@ import { UuidPipe } from '../common/uuid.pipe';
 import { DocumentsService } from './documents.service';
 
 const uploadBodySchema = documentUploadMetaSchema.extend({ title: z.string().trim().max(255).optional() });
+const ocrRequestSchema = z.object({ pages: z.array(z.number().int().min(1)).max(10, 'OCR tối đa 10 trang mỗi lần').optional() });
 const versionBodySchema = z.object({ note: z.string().trim().max(1000).optional() });
 
 @Controller('projects/:projectId/documents')
@@ -71,6 +72,17 @@ export class DocumentsController {
     @Param('versionNo', ParseIntPipe) versionNo: number,
   ) {
     return this.service.excelStructure(projectId, documentId, versionNo);
+  }
+
+  /** OCR (Tesseract, chạy cục bộ) – xem trước chữ nhận dạng được kèm độ tin cậy */
+  @Post(':documentId/versions/:versionNo/ocr')
+  ocr(
+    @Param('projectId', UuidPipe) projectId: string,
+    @Param('documentId', UuidPipe) documentId: string,
+    @Param('versionNo', ParseIntPipe) versionNo: number,
+    @Body(new ZodValidationPipe(ocrRequestSchema)) body: { pages?: number[] },
+  ) {
+    return this.service.ocr(projectId, documentId, versionNo, body.pages);
   }
 
   @Delete(':documentId')

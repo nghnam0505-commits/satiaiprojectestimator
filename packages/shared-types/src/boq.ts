@@ -28,7 +28,7 @@ export const BOQ_FORMULA_PARAM_LABELS: Record<string, string> = {
   positions: 'Số vị trí', points: 'Số điểm', normPerPoint: 'Định mức / điểm',
 };
 
-export const BOQ_COST_SOURCES = { NONE: 'Chưa có giá vốn', LIBRARY_QUOTE: 'Theo báo giá trong thư viện', MANUAL: 'Nhập tay (ghi rõ nguồn)' } as const;
+export const BOQ_COST_SOURCES = { NONE: 'Chưa có giá vốn', LIBRARY_QUOTE: 'Theo báo giá trong thư viện', LABOR_RATE: 'Theo đơn giá nhân công (thư viện)', MANUAL: 'Nhập tay (ghi rõ nguồn)' } as const;
 
 const optText = (max: number) =>
   z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v === null ? undefined : v), z.string().trim().max(max).optional());
@@ -67,7 +67,9 @@ const itemFields = {
   drawingRef: optText(255),
   /** Định mức đã xác nhận (chỉ dùng với công thức Số điểm × Định mức) */
   normId: optUuid,
-  costSource: z.enum(['NONE', 'LIBRARY_QUOTE', 'MANUAL']),
+  /** Đơn giá nhân công đã xác nhận – dùng với nguồn giá LABOR_RATE */
+  laborRateId: optUuid,
+  costSource: z.enum(['NONE', 'LIBRARY_QUOTE', 'LABOR_RATE', 'MANUAL']),
   unitCost: optDecimal,
   costNote: optText(500),
   note: optText(2000),
@@ -78,7 +80,8 @@ export const boqItemSchema = z
   .refine((d) => !d.normId || d.formulaType === 'POINTS_X_NORM', { message: 'Định mức chỉ dùng với công thức Số điểm × Định mức', path: ['normId'] })
   .refine((d) => d.costSource !== 'MANUAL' || d.unitCost !== undefined, { message: 'Nhập giá vốn', path: ['unitCost'] })
   .refine((d) => d.costSource !== 'MANUAL' || !!d.costNote, { message: 'Ghi nguồn của giá vốn nhập tay', path: ['costNote'] })
-  .refine((d) => d.costSource !== 'LIBRARY_QUOTE' || !!d.materialId, { message: 'Chọn vật tư trong thư viện để lấy giá', path: ['materialId'] });
+  .refine((d) => d.costSource !== 'LIBRARY_QUOTE' || !!d.materialId, { message: 'Chọn vật tư trong thư viện để lấy giá', path: ['materialId'] })
+  .refine((d) => d.costSource !== 'LABOR_RATE' || !!d.laborRateId, { message: 'Chọn đơn giá nhân công trong thư viện', path: ['laborRateId'] });
 export type BoqItemInput = z.infer<typeof boqItemSchema>;
 
 /** Sửa nhanh trên bảng (chỉ các trường gửi lên). `expectedUpdatedAt` để chống ghi đè khi 2 nơi cùng sửa. */

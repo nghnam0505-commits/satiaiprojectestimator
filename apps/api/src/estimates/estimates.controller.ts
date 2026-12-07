@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import {
-  estimateApprovalSchema, estimateRevisionSchema, estimateSettingsSchema, lineOverrideSchema, marginRuleSchema, normConfirmSchema, normSchema,
+  estimateApprovalSchema, estimateRevisionSchema, estimateSettingsSchema, lineOverrideSchema, marginRuleSchema, normConfirmSchema, normSchema, laborRateSchema, type LaborRateInput,
   projectCostSchema, taxRateSchema, taxRuleSchema,
   type EstimateSettingsInput, type LineOverrideInput, type NormInput, type ProjectCostInput, type TaxRateInput,
 } from '@sati/shared-types';
@@ -51,6 +51,31 @@ export class RatesNormsController {
   @Post('norms/:id/deactivate')
   deactivate(@Param('id', UuidPipe) id: string) {
     return this.service.setNormActive(id, false);
+  }
+
+  @Get('labor-rates')
+  laborRates(@Query('includeInactive') includeInactive?: string, @Query('confirmedOnly') confirmedOnly?: string) {
+    return this.service.laborRates({ includeInactive: includeInactive === 'true', confirmedOnly: confirmedOnly === 'true' });
+  }
+
+  @Post('labor-rates')
+  createLaborRate(@Body(new ZodValidationPipe(laborRateSchema)) body: LaborRateInput) {
+    return this.service.createLaborRate(body);
+  }
+
+  @Post('labor-rates/:id/new-version')
+  newLaborRateVersion(@Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(laborRateSchema)) body: LaborRateInput) {
+    return this.service.newLaborRateVersion(id, body);
+  }
+
+  @Post('labor-rates/:id/confirm')
+  confirmLaborRate(@Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(normConfirmSchema)) body: { confirmedBy: string }) {
+    return this.service.confirmLaborRate(id, body.confirmedBy);
+  }
+
+  @Post('labor-rates/:id/deactivate')
+  deactivateLaborRate(@Param('id', UuidPipe) id: string) {
+    return this.service.deactivateLaborRate(id);
   }
 }
 

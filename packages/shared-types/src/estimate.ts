@@ -59,6 +59,20 @@ export const normSchema = z.object({
   note: optText(2000),
 });
 export type NormInput = z.infer<typeof normSchema>;
+/** Đơn giá nhân công (Sprint 7): bắt buộc nguồn; đổi đơn giá = phiên bản mới, phải xác nhận mới dùng được trong BOQ. */
+export const laborRateSchema = z.object({
+  code: z.string().trim().min(1, 'Nhập mã đơn giá').max(40),
+  name: z.string().trim().min(1, 'Nhập tên công việc / bậc thợ').max(255),
+  trade: optText(150),
+  unit: z.string().trim().min(1, 'Nhập đơn vị tính').max(50),
+  rate: z.preprocess((v) => (typeof v === 'number' ? String(v) : v), z.string().trim().regex(/^\d+(\.\d{1,4})?$/, 'Đơn giá là số không âm (VND), tối đa 4 chữ số thập phân')),
+  referenceSource: z.string().trim().min(3, 'Ghi nguồn đơn giá (hợp đồng tổ đội, bảng lương, báo giá thầu phụ…)').max(2000),
+  effectiveFrom: z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày dạng YYYY-MM-DD').refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s), 'Ngày không có thật').nullable().optional()),
+  scope: optText(2000),
+  note: optText(2000),
+});
+export type LaborRateInput = z.infer<typeof laborRateSchema>;
+
 export const normConfirmSchema = z.object({ confirmedBy: z.string().trim().min(2, 'Nhập tên người xác nhận').max(150) });
 
 export const estimateSettingsSchema = z

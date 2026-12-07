@@ -1,4 +1,32 @@
-# Báo cáo kiểm thử – Sprint 0 → 6
+# Báo cáo kiểm thử – Sprint 0 → 7
+
+## Sprint 7 – Phương án thiết kế, 11.1 / 11.5, đơn giá nhân công, OCR (07/12/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ**. UI: `node apps/web/e2e/smoke.mjs` trên bản build production + máy chủ AI giả lập + document-processor có Tesseract → **58/58 bước**, không lỗi console.
+
+> AI vẫn dùng **máy chủ AI giả lập** (không có key thật, mạng tới nhà cung cấp AI bị chặn). OCR dùng **Tesseract 5.3.4 thật** (gói `vie`, `eng`) cài trong môi trường kiểm thử.
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck (5 workspace) + Ruff | Đạt, 0 lỗi |
+| Unit – shared-types (8 test mới `design.test.ts`: chuẩn hóa JSON AI khoan dung, bỏ giá, bỏ khối lượng không cơ sở, gắn cờ điện theo bộ môn và theo từ khóa, schema duyệt/chuyển BOQ, đơn giá nhân công) | **44/44** |
+| Unit – api (4 test mới `design-builders.spec.ts`: 11.1/11.5 không có giá, có nguồn, dấu BẢN NHÁP, xuất được 3 định dạng kể cả phương án rỗng) / calculation-engine / web | **54/54** · **65/65** · **10/10** |
+| Integration – API + PostgreSQL thật | **135/135** (17 test mới trong `design.e2e-spec.ts`) |
+| Document processor (Pytest) | **21/21** (5 test mới: OCR ảnh, OCR PDF scan, trang không tồn tại, file sai, health) |
+| UI thao tác thực tế (Chrome headless) | **58/58 bước** (5 bước mới: đơn giá nhân công → dòng BOQ; AI soạn phương án từ hồ sơ mật; gửi duyệt / không duyệt có lý do / sửa R2 / duyệt; chuyển BOQ + xuất 11.1 Word + 11.5 PDF; OCR ảnh scan trong AI soạn phương án). Bước “module chưa triển khai” thay bằng kiểm tra sidebar không còn module chưa làm |
+
+### Đối chiếu yêu cầu Sprint 7
+
+| Yêu cầu | Kết quả |
+|---|---|
+| AI không tự duyệt phương án | Đạt – bản AI ở trạng thái “AI soạn nháp”; duyệt trực tiếp → 400; phải gửi duyệt, người duyệt ghi tên |
+| AI không ghi giá / không tạo khối lượng không có cơ sở | Đạt – trường giá trong JSON AI bị bỏ (kiểm tra `unitPrice`, `cost` không còn); khối lượng thiếu cơ sở → bỏ; chuyển BOQ có khối lượng bắt buộc có cơ sở (400) |
+| Nội dung điện luôn được gắn cờ kỹ sư kiểm tra | Đạt – bộ môn Điện (tạo tay và AI) luôn có dòng kiểm tra; bộ môn khác có CB/kW/sụt áp… cũng được gắn; người dùng xóa dòng này thì hệ thống thêm lại khi lưu |
+| Không ghi đè lịch sử | Đạt – phiên bản phương án, lịch sử duyệt: trigger chặn UPDATE/DELETE; đơn giá nhân công: trigger chặn sửa đơn giá/xóa, CHECK ≥ 0 |
+| Chỉ phương án đã duyệt mới thành BOQ | Đạt – chặn khi chưa duyệt, khi sửa sau duyệt, sai bộ môn, chuyển lần 2 (409); 1 giao dịch – lỗi một dòng thì không dòng nào được tạo |
+| Đơn giá nhân công chưa xác nhận không dùng được | Đạt – 400; đổi ĐVT bị chặn; cập nhật giá chỉ sang phiên bản đã xác nhận |
+| Tài liệu mật cần xác nhận khi AI soạn phương án | Đạt – 409 + hộp thoại (UI) |
+| OCR chạy cục bộ, kết quả ghi rõ có thể sai | Đạt – chữ OCR gửi AI kèm “độ tin cậy …%, cần kiểm tra”; không cần model vision |
 
 ## Sprint 6 – Tích hợp AI (07/12/2026)
 

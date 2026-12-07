@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BOQ_COST_SOURCES, BOQ_FORMULA_PARAM_LABELS, BOQ_FORMULA_TYPES, BOQ_ITEM_TYPES } from '@sati/shared-types';
 import { api } from '@/lib/api';
-import type { BoqCategory, BoqCostSource, BoqFormulaType, BoqItem, BoqItemType, Material, Norm, Paged } from '@/lib/types';
+import type { BoqCategory, BoqCostSource, BoqFormulaType, BoqItem, BoqItemType, LaborRate, Material, Norm, Paged } from '@/lib/types';
 import { formatVnd, parseQty, parseVndInput } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -23,7 +23,7 @@ export const FORMULA_PARAMS: Record<BoqFormulaType, string[]> = {
 interface Form {
   categoryId: string; itemType: BoqItemType; materialId: string; materialLabel: string; name: string; description: string;
   brand: string; model: string; origin: string; unitName: string; formulaType: BoqFormulaType; params: Record<string, string>;
-  factor: string; factorConfirmed: boolean; drawingRef: string; costSource: BoqCostSource; unitCost: string; costNote: string; note: string; normId: string;
+  factor: string; factorConfirmed: boolean; drawingRef: string; costSource: BoqCostSource; unitCost: string; costNote: string; note: string; normId: string; laborRateId: string;
 }
 
 function initial(categories: BoqCategory[], item?: BoqItem | null, categoryId?: string): Form {
@@ -33,12 +33,12 @@ function initial(categories: BoqCategory[], item?: BoqItem | null, categoryId?: 
       name: item.name, description: item.description ?? '', brand: item.brand ?? '', model: item.model ?? '', origin: item.origin ?? '', unitName: item.unitName ?? '',
       formulaType: item.formulaType, params: { ...(item.formulaParams ?? {}) }, factor: item.factor ?? '', factorConfirmed: item.factorConfirmed,
       drawingRef: item.sources.filter((s) => s.sourceType === 'DRAWING').pop()?.reference ?? '', costSource: item.costSource,
-      unitCost: item.costSource === 'MANUAL' ? (item.unitCost ?? '') : '', costNote: item.costSource === 'MANUAL' ? (item.costNote ?? '') : '', note: item.note ?? '', normId: item.normId ?? '',
+      unitCost: item.costSource === 'MANUAL' ? (item.unitCost ?? '') : '', costNote: item.costSource === 'MANUAL' ? (item.costNote ?? '') : '', note: item.note ?? '', normId: item.normId ?? '', laborRateId: item.laborRateId ?? '',
     };
   }
   return {
     categoryId: categoryId ?? categories[0]?.id ?? '', itemType: 'MATERIAL', materialId: '', materialLabel: '', name: '', description: '', brand: '', model: '',
-    origin: '', unitName: '', formulaType: 'MANUAL', params: {}, factor: '', factorConfirmed: false, drawingRef: '', costSource: 'NONE', unitCost: '', costNote: '', note: '', normId: '',
+    origin: '', unitName: '', formulaType: 'MANUAL', params: {}, factor: '', factorConfirmed: false, drawingRef: '', costSource: 'NONE', unitCost: '', costNote: '', note: '', normId: '', laborRateId: '',
   };
 }
 
@@ -70,17 +70,24 @@ export function BoqItemDialog({
     enabled: open && f.formulaType === 'POINTS_X_NORM',
   });
 
+  const laborRates = useQuery({
+    queryKey: ['labor-rates', 'confirmed'],
+    queryFn: () => api<LaborRate[]>('/labor-rates?confirmedOnly=true'),
+    enabled: open && f.costSource === 'LABOR_RATE',
+  });
+
   const save = useMutation({
     mutationFn: () => {
       const body = {
         categoryId: f.categoryId, itemType: f.itemType, materialId: f.materialId || undefined, name: f.name, description: f.description,
-        brand: f.brand, model: f.model, origin: f.origin, unitName: f.costSource === 'LIBRARY_QUOTE' && !f.unitName ? undefined : f.unitName,
+        brand: f.brand, model: f.model, origin: f.origin, unitName: (f.costSource === 'LIBRARY_QUOTE' || f.costSource === 'LABOR_RATE') && !f.unitName ? undefined : f.unitName,
         formulaType: f.formulaType,
         formulaParams: Object.fromEntries(FORMULA_PARAMS[f.formulaType].map((p) => [p, parseQty(f.params[p] ?? '')]).filter(([, v]) => v !== '')),
         factor: f.factor ? parseQty(f.factor) : undefined, factorConfirmed: f.factorConfirmed, drawingRef: f.drawingRef,
         costSource: f.costSource, unitCost: f.costSource === 'MANUAL' ? parseVndInput(f.unitCost) : undefined,
         costNote: f.costSource === 'MANUAL' ? f.costNote : undefined, note: f.note,
         normId: f.formulaType === 'POINTS_X_NORM' && f.normId ? f.normId : undefined,
+        laborRateId: f.costSource === 'LABOR_RATE' && f.laborRateId ? f.laborRateId : undefined,
       };
       return item
         ? api<BoqItem>(`/projects/${projectId}/boq/items/${item.id}`, { method: 'PUT', json: body })
@@ -213,6 +220,14 @@ export function BoqItemDialog({
             <Field label="Đơn giá vốn (VND)"><Input inputMode="numeric" value={f.unitCost} onChange={(e) => set('unitCost', e.target.value)} aria-label="Đơn giá vốn" /></Field>
             <Field label="Nguồn giá (bắt buộc)"><Input placeholder="vd. Báo giá NCC A ngày 20/11" value={f.costNote} onChange={(e) => set('costNote', e.target.value)} aria-label="Nguồn giá" /></Field>
           </>
+        )}
+        {f.costSource === 'LABOR_RATE' && (
+          <Field label="Đơn giá nhân công (đã xác nhận)" className="md:col-span-2" hint={laborRates.data?.length === 0 ? 'Chưa có đơn giá nhân công nào được xác nhận – khai báo ở Thư viện đơn giá nhân công' : 'Đơn vị dòng sẽ theo đơn vị của đơn giá'}>
+            <Select value={f.laborRateId} onChange={(e) => setF((p) => ({ ...p, laborRateId: e.target.value, unitName: laborRates.data?.find((r) => r.id === e.target.value)?.unit ?? p.unitName }))} aria-label="Đơn giá nhân công">
+              <option value="">— Chọn —</option>
+              {laborRates.data?.map((r) => <option key={r.id} value={r.id}>{r.code} v{r.version} – {r.name}: {formatVnd(r.rate)} đ/{r.unit}</option>)}
+            </Select>
+          </Field>
         )}
         {f.costSource === 'LIBRARY_QUOTE' && <p className="self-end text-xs text-slate-500 md:col-span-2">Lấy báo giá còn hiệu lực mới nhất của vật tư (giá vốn đã quy đổi). Giá thị trường / giá trúng thầu không dùng làm giá vốn.</p>}
         <Field label="Ghi chú" className="md:col-span-3"><Input value={f.note} onChange={(e) => set('note', e.target.value)} /></Field>

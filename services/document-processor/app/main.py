@@ -6,6 +6,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 
 from .excel_inspector import inspect_workbook
 from .excel_rows import read_rows
+from .ocr import ocr_available, ocr_image, ocr_pdf
 from .pdf_reader import pdf_text, render_page
 
 MAX_BYTES = 100 * 1024 * 1024
@@ -22,10 +23,11 @@ def health() -> dict:
             "excel_rows": True,
             "pdf_text": True,
             "pdf_render": True,
-            "pdf_ocr": False,  # chưa có OCR – trang scan gửi ảnh cho model vision
-            "dxf": False,  # Sprint 7
-            "dwg": False,  # Sprint 7 – cần ODA File Converter
-            "ocr": False,
+            "pdf_ocr": ocr_available(),  # Tesseract (vie+eng) – chạy cục bộ
+            "image_ocr": ocr_available(),
+            "dxf": False,  # chưa triển khai
+            "dwg": False,  # chưa triển khai – cần ODA File Converter
+            "ocr": ocr_available(),
         },
     }
 
@@ -102,3 +104,37 @@ async def pdf_render_endpoint(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(content=png, media_type="image/png")
+
+
+def _ocr_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, RuntimeError):
+        return HTTPException(status_code=503, detail=str(exc))
+    return HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/pdf/ocr")
+async def pdf_ocr_endpoint(
+    file: Annotated[UploadFile, File()],
+    pages: Annotated[str | None, Form()] = None,
+) -> dict:
+    """OCR trang PDF scan (Tesseract vie+eng). Kết quả kèm độ tin cậy – người dùng phải kiểm tra."""
+    content = await _read_pdf(file)
+    try:
+        wanted = [int(p) for p in pages.split(",") if p.strip()] if pages else None
+        return ocr_pdf(content, wanted)
+    except (ValueError, RuntimeError) as exc:
+        raise _ocr_error(exc) from exc
+
+
+@app.post("/image/ocr")
+async def image_ocr_endpoint(file: Annotated[UploadFile, File()]) -> dict:
+    name = (file.filename or "").lower()
+    if not name.endswith((".png", ".jpg", ".jpeg")):
+        raise HTTPException(status_code=400, detail="Chỉ hỗ trợ ảnh .png, .jpg, .jpeg")
+    content = await file.read(MAX_BYTES + 1)
+    if len(content) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="File vượt quá 100 MB")
+    try:
+        return ocr_image(content)
+    except (ValueError, RuntimeError) as exc:
+        raise _ocr_error(exc) from exc

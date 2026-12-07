@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0] – 07/12/2026 – Sprint 7: Phương án thiết kế, thuyết minh 11.1, kế hoạch thi công 11.5, đơn giá nhân công, OCR
+- DB (migration `sprint7_labor_rates`): `labor_rates` (mã + phiên bản, ĐVT, `rate Decimal(20,4)`, nguồn tham chiếu bắt buộc, hiệu lực, người xác nhận; trigger chặn sửa đơn giá/xóa; CHECK ≥ 0); `boq_items.labor_rate_id`, nguồn giá `LABOR_RATE`.
+- DB (migration `sprint7_design_options`): `design_options` (PA-NN, trạng thái AI_DRAFT/PENDING_REVIEW/APPROVED/REJECTED, phiên bản hiện tại/đã duyệt/đã chuyển BOQ, khóa lạc quan), `design_revisions` và `design_approvals` (trigger chỉ ghi thêm); `boq_items.source_type` thêm `DESIGN`; `export_logs.doc_type` thêm `TECHNICAL_PROPOSAL`, `CONSTRUCTION_PLAN`.
+- Python: `POST /pdf/ocr`, `POST /image/ocr` (Tesseract vie+eng, độ tin cậy theo từ); Dockerfile cài `tesseract-ocr`, `tesseract-ocr-vie`.
+- API: `/labor-rates` (tạo, phiên bản mới, xác nhận, ngừng dùng); `/projects/:id/design-options` (tạo, AI soạn nháp, sửa → phiên bản mới, gửi duyệt, duyệt/không duyệt, chuyển BOQ, xóa mềm có xác nhận, xuất 11.1); `/projects/:id/construction-plan/export` (11.5); `/projects/:id/documents/:id/versions/:n/ocr`; Trợ lý AI thêm chế độ gửi tài liệu `OCR`; mẫu prompt `DESIGN` v1.
+- Giao diện: trang Đơn giá nhân công; trang Phương án thiết kế (danh sách, xem theo phiên bản, sửa có cấu trúc, gửi duyệt, duyệt/không duyệt, chuyển BOQ, xuất 11.1 / 11.5); nút “Phương án thiết kế” trên trang dự án; chọn đơn giá nhân công trong form dòng BOQ; chế độ “OCR (bản scan)” khi gửi tài liệu cho AI. Sidebar không còn module chưa triển khai.
+- Kiểm thử: 173 unit, 135 integration, 21 Python, 58 bước UI.
+
 ## [0.6.0] – 07/12/2026 – Sprint 6: Tích hợp AI
 - DB (migration `sprint6_ai`): `ai_providers` (API Key mã hóa AES-256-GCM, 4 ký tự cuối, hạn mức token/tháng tự đặt), `ai_models` (năng lực vision/JSON/suy luận do người dùng xác nhận, giá tham khảo), `ai_prompt_templates`, `ai_usage_logs`, `ai_conversations`, `ai_messages`, `ai_suggestions`. Trigger PostgreSQL: nhật ký AI và tin nhắn chỉ ghi thêm.
 - Python: `POST /pdf/text` (chữ theo trang, phát hiện trang không có lớp chữ), `POST /pdf/render` (ảnh PNG trang PDF).
