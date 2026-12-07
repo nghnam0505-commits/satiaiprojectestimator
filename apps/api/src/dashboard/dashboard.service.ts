@@ -38,6 +38,13 @@ export class DashboardService {
       }),
     ]);
 
+    // Vật tư chưa có giá: tính trên toàn thư viện (không phụ thuộc bộ lọc dự án)
+    const activeMaterial: Prisma.MaterialWhereInput = { deletedAt: null, isActive: true };
+    const [materialsTotal, materialsWithoutPrice] = await Promise.all([
+      this.prisma.material.count({ where: activeMaterial }),
+      this.prisma.material.count({ where: { ...activeMaterial, quotes: { none: { isVoided: false } } } }),
+    ]);
+
     const pendingFinance = 'Chưa có dữ liệu dự toán – sẽ có sau khi triển khai BOQ & Cost Engine (Sprint 3–4)';
     return {
       projects: { total, active, estimating, pendingApproval, submitted },
@@ -56,8 +63,9 @@ export class DashboardService {
       },
       alerts: {
         overBudgetProjects: null,
-        materialsWithoutPrice: null,
-        reason: pendingFinance,
+        materialsWithoutPrice,
+        materialsTotal,
+        reason: 'Vượt ngân sách: cần dự toán (Sprint 3–4). Vật tư chưa có giá: tính trên toàn thư viện vật tư.',
       },
       recentProjects: recent,
     };

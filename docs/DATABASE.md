@@ -48,6 +48,22 @@ PostgreSQL 16 · Prisma 6 · Cập nhật: 27/11/2026 (Sprint 1)
 | `system_settings` | Cấu hình hệ thống (thông tin công ty, tiền tệ, quy tắc làm tròn) |
 | `audit_logs` | Nhật ký thay đổi |
 
+## 2b. Bảng Sprint 2 (migration `sprint2_materials_suppliers_import`)
+
+| Bảng | Mục đích | Ghi chú |
+|---|---|---|
+| `units` | Đơn vị tính | `code` chuẩn hóa không dấu (vd. `he_thong`) – chống trùng "Cái"/"cái" |
+| `unit_conversions` | Hệ số quy đổi đơn vị (chung hoặc theo vật tư) | `factor` Decimal(18,6) |
+| `material_categories` | Nhóm vật tư dạng cây, gắn bộ môn | Xóa mềm |
+| `material_brands` | Thương hiệu | Tên duy nhất |
+| `materials` | Vật tư/thiết bị/nhân công | `code` duy nhất, `normalized_name` để tìm không dấu & phát hiện trùng, ngừng dùng thay vì xóa |
+| `suppliers` | Nhà cung cấp | Mã NCC-xxxx, MST không trùng (kiểm tra ở API) |
+| `material_suppliers` | Liên kết vật tư–NCC (mã hàng NCC, thời gian giao, bảo hành) | |
+| `supplier_quotes` | Báo giá NCC – mỗi lần báo giá một dòng | Lưu đầu vào + `unit_cost` + `cost_breakdown`; **trigger** chỉ cho phép hủy (is_voided), cấm sửa/xóa |
+| `material_price_history` | Lịch sử giá (PURCHASE / MARKET_REFERENCE / AWARDED_BID_REFERENCE / SELLING_REFERENCE) | **Trigger append-only**: cấm UPDATE/DELETE |
+| `import_batches` | Phiên import (file, sha256, sheet, mapping, tùy chọn, tổng hợp, trạng thái DRAFT/CONFIRMED/CANCELLED) | Gắn dự án + phiên bản tài liệu |
+| `import_rows` | Từng dòng đọc được: dữ liệu thô, đã phân tích, lỗi, cảnh báo, đối chiếu, quyết định, vật tư kết quả | Unique (batch, row) |
+
 ## 3. Thiết kế các nhóm bảng cho sprint sau
 
 Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).

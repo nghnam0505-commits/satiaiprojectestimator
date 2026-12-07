@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0] – 29/11/2026 – Sprint 2: Material Database & Import SatiGroup Estimate
+- DB: `units`, `unit_conversions`, `material_categories`, `material_brands`, `materials`, `suppliers`, `material_suppliers`, `supplier_quotes`, `material_price_history`, `import_batches`, `import_rows` (migration `sprint2_materials_suppliers_import`). Trigger PostgreSQL: lịch sử giá chỉ ghi thêm; báo giá chỉ được hủy, không sửa/xóa.
+- Engine: `landedCost` – giá vốn theo 5 cơ sở (chưa VAT, đã VAT, giao công trình, nhập kho, kèm vận chuyển), chặn cộng trùng vận chuyển.
+- API: `/units`, `/material-categories`, `/materials` (+ so sánh NCC, giá tham khảo), `/suppliers`, `/supplier-quotes` (+ preview, void), `/imports` (tạo bản nháp, xem, xác nhận, hủy). Dashboard có số vật tư chưa có giá.
+- Python: `POST /excel/rows` trả giá trị, công thức, lỗi của vùng dòng.
+- Giao diện: Thư viện vật tư, chi tiết vật tư (báo giá, so sánh NCC, lịch sử giá), Nhà cung cấp, Quản lý giá vốn, trình Import 2 bước từ hồ sơ dự án, lịch sử import theo dự án.
+- Kiểm thử: 63 unit, 49 integration (gồm file mẫu SatiGroup thật), 12 Python, 19 bước UI.
+
 ## [0.1.0] – 27/11/2026 – Sprint 0 + Sprint 1
 
 ### Sprint 0 – Khởi tạo

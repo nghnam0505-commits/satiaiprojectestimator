@@ -42,6 +42,21 @@ Cấp độ workbook: `distinctHeaderLayouts` – số bố cục tiêu đề kh
 ## 3. Kết quả với file mẫu SatiGroup
 Xem TEST_REPORT.md §3.
 
+## 3b. Import SatiGroup Estimate (Sprint 2)
+
+Luồng: Python chỉ **trích xuất** (`/excel/rows`: giá trị tính sẵn, công thức, lỗi); API Node áp dụng mapping và quy tắc nghiệp vụ bằng Decimal:
+
+- Ô lỗi (`#REF!`, `#DIV/0!`…), công thức có `#REF!`, công thức chưa có giá trị tính sẵn, chữ không phải số, số âm → **lỗi**, giá trị = rỗng (không bao giờ thành tiền).
+- Số dạng chữ kiểu Việt Nam (`1.250.000`, `12,5`) được đọc đúng; số thực Excel (`4104000.0000000005`) làm tròn 4 chữ số lẻ.
+- Dòng không STT, không ĐVT, không mã, không giá ≠ 0 nhưng có mô tả → gộp vào thông số của hạng mục phía trên (có thể tắt).
+- Dòng có STT là cha của STT khác (5 → 5.1) hoặc không ĐVT/giá → **nhóm**, không tạo vật tư.
+- Dòng tổng / thuế / bằng chữ (không có ĐVT) bị bỏ qua và liệt kê.
+- Cảnh báo: thành tiền ≠ SL × đơn giá (dung sai max(1đ, 0,01%)), STT trùng, tên trùng trong file, ĐVT chưa có trong danh mục, thiếu số lượng, thiếu giá nhập.
+- Đối chiếu thư viện: mã vật tư → tên chuẩn hóa (+model). Mặc định: lỗi → Bỏ qua; trùng → Liên kết; còn lại → Tạo mới. Người dùng đổi được từng dòng.
+- Xác nhận: không ghi đè thông tin vật tư có sẵn; đơn giá nhập → báo giá IMPORT theo VAT/cơ sở giá vốn người dùng chọn; giá bán/thị trường/đã thầu → lịch sử giá dạng tham khảo.
+
+Kết quả với file mẫu SatiGroup (sheet `21.10`): đọc > 50 hạng mục, nhận diện nhóm và dòng mô tả gộp, giá nhập `=1250000*1.08` đọc thành 1.350.000 (đã gồm VAT 8% – người dùng khai báo khi xác nhận), các ô `#REF!` ở cột R không ảnh hưởng vì cột không được map; nếu map sẽ báo lỗi.
+
 ## 4. Kế hoạch
 - S2: import có mapping, dùng báo cáo này làm bước 1.
 - S6: PDF (pdfplumber/PyMuPDF: văn bản, bảng, render trang), ảnh → AI vision (chỉ khi người dùng bấm phân tích, cảnh báo tài liệu mật).

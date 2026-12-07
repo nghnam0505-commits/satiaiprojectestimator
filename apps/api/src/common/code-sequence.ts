@@ -16,3 +16,11 @@ export function formatProjectCode(year: number, seq: number): string {
 export function formatCustomerCode(seq: number): string {
   return `KH-${String(seq).padStart(4, '0')}`;
 }
+
+export function formatSupplierCode(seq: number): string {
+  return `NCC-${String(seq).padStart(4, '0')}`;
+}
+
+export function formatMaterialCode(seq: number): string {
+  return `VT-${String(seq).padStart(5, '0')}`;
+}

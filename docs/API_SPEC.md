@@ -1,4 +1,4 @@
-# Đặc tả REST API (Sprint 1)
+# Đặc tả REST API (Sprint 1–2)
 
 Base URL: `http://localhost:4000/api` · JSON UTF-8 · Tiền và số thập phân trả về dạng **chuỗi** · Ngày `YYYY-MM-DD`
 
@@ -50,7 +50,35 @@ Mã lỗi: 400 dữ liệu sai / xác nhận thiếu, 404 không tìm thấy, 40
 |---|---|---|
 | GET | `/dashboard` | Query như `/projects` (bộ lọc). Trả `projects`, `byStatus`, `budget`, `finance` (null + `reason` khi chưa có dữ liệu), `alerts`, `recentProjects` |
 
+## Danh mục nền (Sprint 2)
+- `GET /units`, `POST /units {name}` – 409 nếu trùng (không phân biệt hoa thường, dấu)
+- `GET /material-categories`, `POST /material-categories {code, name, parentId?, disciplineCode?}`
+
+## Vật tư (Sprint 2)
+- `GET /materials?search&categoryId&disciplineCode&supplierId&priceStatus=ALL|MISSING|HAS_PRICE|EXPIRED&includeInactive&page&pageSize` → `{total, page, pageSize, items[] (kèm latestQuote)}`
+- `GET /materials/:id` – kèm `quotes`, `priceHistory`, `suppliers`
+- `POST /materials[?confirmDuplicate=true]` – 409 kèm `duplicates` nếu trùng tên chuẩn hóa (+model)
+- `PUT /materials/:id` – 400 nếu đổi ĐVT khi đã có báo giá
+- `POST /materials/:id/deactivate`
+- `GET /materials/:id/supplier-comparison` – báo giá hợp lệ mới nhất của từng NCC, sắp xếp theo giá vốn
+- `POST /materials/:id/price-references {priceType: MARKET_REFERENCE|AWARDED_BID_REFERENCE|SELLING_REFERENCE, unitPrice, effectiveDate, source, note?}`
+
+## Nhà cung cấp & báo giá (Sprint 2)
+- `GET /suppliers?search&includeInactive`, `GET /suppliers/:id`, `POST /suppliers`, `PUT /suppliers/:id`
+- `POST /supplier-quotes/preview` – tính giá vốn, không lưu → `{quotedPrice, discountPerUnit, netQuotedPrice, priceExVat, vatPerUnit, shippingPerUnit, unitCost, basis, explanation[]}`
+- `POST /supplier-quotes {materialId, supplierId?, unitId?, quoteDate, validUntil?, purchasePrice, priceIncludesVat, vatRate? (0–1), discountMode?, discountValue?, shippingPerUnit?, shippingIncludedInPrice, costBasis, leadTimeDays?, paymentTerms?, warrantyMonths?, quotedBrand/Model/Origin?, note?}` – tạo báo giá + lịch sử giá PURCHASE
+- `POST /supplier-quotes/:id/void {reason}`
+
+## Import SatiGroup Estimate (Sprint 2)
+- `POST /imports {projectId, documentId, versionNo, sheetName, headerRow, dataStartRow, dataEndRow?, columnMapping: {"A": "line_no", ...}, mergeContinuationRows}` → phiên DRAFT + các dòng (chưa ghi thư viện)
+- `GET /imports?projectId`, `GET /imports/:id`
+- `POST /imports/:id/confirm {recordPurchasePrices, supplierId?, quoteDate, priceIncludesVat, vatRate?, costBasis, recordReferencePrices, categoryId?, decisions: [{rowNumber, decision: CREATE_NEW|LINK_EXISTING|SKIP, materialId?}]}` – 1 transaction; 409 nếu đã xác nhận/hủy
+- `POST /imports/:id/cancel`
+
+Vai trò cột: `ignore, line_no, material_code, description, origin, brand, model, unit, quantity, selling_unit_price, selling_amount, purchase_unit_price, purchase_amount, market_unit_price, awarded_unit_price, note`.
+
 ## Document processor (nội bộ, cổng 8001)
+- `POST /excel/rows` (multipart: file, sheet, start_row, end_row?, columns?) – trả `{rows: [{row, cells: {A: {v, t: n|s|b|d|e, f, err?, noCache?}}}]}`
 | Method | Path | Mô tả |
 |---|---|---|
 | GET | `/health` | Trạng thái + năng lực hiện có (`excel_inspect: true`, pdf/dxf/dwg/ocr: false) |

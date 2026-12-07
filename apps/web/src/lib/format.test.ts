@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatDate, formatNumber, formatVnd, parseVndInput } from './format';
+import { formatBytes, formatDate, formatNumber, formatVnd, parseVndInput, percentToRate, rateToPercent } from './format';
 
 describe('format', () => {
   it('định dạng VNĐ không qua floating-point', () => {
@@ -22,5 +22,19 @@ describe('format', () => {
   });
   it('dung lượng', () => {
     expect(formatBytes('2048')).toBe('2.0 KB');
+  });
+});
+
+describe('percentToRate / rateToPercent', () => {
+  it('chuyển phần trăm ↔ tỷ lệ bằng chuỗi, không sai số', () => {
+    expect(percentToRate('8')).toBe('0.08');
+    expect(percentToRate('8,5')).toBe('0.085');
+    expect(percentToRate('10%')).toBe('0.1');
+    expect(percentToRate('100')).toBe('1');
+    expect(percentToRate('abc')).toBe('');
+    expect(rateToPercent('0.08')).toBe('8');
+    expect(rateToPercent('0.085')).toBe('8,5');
+    expect(rateToPercent('1')).toBe('100');
+    expect(rateToPercent('0.1')).toBe('10');
   });
 });

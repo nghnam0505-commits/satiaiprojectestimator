@@ -15,6 +15,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { ErrorBox, Loading } from '@/components/ui/states';
 import { StatusBadge } from '@/components/status-badge';
 import { DocumentsPanel } from '@/components/documents-panel';
+import { ImportsPanel } from '@/components/imports-panel';
 
 const ACTION_LABEL: Record<string, string> = { CREATE: 'Tạo mới', UPDATE: 'Sửa thông tin', STATUS_CHANGE: 'Đổi trạng thái', SOFT_DELETE: 'Xóa' };
 
@@ -108,6 +109,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       </Card>
 
       <DocumentsPanel projectId={p.id} />
+      <ImportsPanel projectId={p.id} />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>

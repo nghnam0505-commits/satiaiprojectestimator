@@ -19,7 +19,9 @@ export default async function globalSetup() {
     `npx prisma db execute --stdin --schema prisma/schema.prisma`,
     {
       cwd: repoRoot, env, stdio: ['pipe', 'pipe', 'pipe'],
-      input: 'TRUNCATE audit_logs, document_versions, project_documents, project_status_history, project_settings, project_members, projects, contacts, customers, code_sequences RESTART IDENTITY CASCADE;',
+      input:
+        'TRUNCATE import_rows, import_batches, material_price_history, supplier_quotes, material_suppliers, unit_conversions, ' +
+        'materials, material_brands, suppliers, units, material_categories, audit_logs, document_versions, project_documents, project_status_history, project_settings, project_members, projects, contacts, customers, code_sequences RESTART IDENTITY CASCADE;',
     },
   );
   execSync('npx tsx prisma/seed/seed.ts', { cwd: repoRoot, env, stdio: 'pipe' });
