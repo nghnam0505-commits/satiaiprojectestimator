@@ -180,16 +180,18 @@ model Project {
   updatedBy       String?       @map("updated_by") @db.Uuid
   deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
 
-  customer      Customer?              @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  contact       Contact?               @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  members       ProjectMember[]
-  settings      ProjectSetting[]
-  statusHistory ProjectStatusHistory[]
-  documents     ProjectDocument[]
-  boqSheets     BoqSheet[]
-  estimates     Estimate[]
-  quotations    Quotation[]
-  exportLogs    ExportLog[]
+  customer        Customer?              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contact         Contact?               @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  members         ProjectMember[]
+  settings        ProjectSetting[]
+  statusHistory   ProjectStatusHistory[]
+  documents       ProjectDocument[]
+  boqSheets       BoqSheet[]
+  estimates       Estimate[]
+  quotations      Quotation[]
+  exportLogs      ExportLog[]
+  aiConversations AiConversation[]
+  aiSuggestions   AiSuggestion[]
 
   @@index([status])
   @@index([customerId])
@@ -1282,4 +1284,190 @@ model ExportLog {
   @@index([projectId, createdAt])
   @@index([docType])
   @@map("export_logs")
+}
+
+// ───────────────────────── Sprint 6 – AI (Module 03, 10, 11) ─────────────────────────
+
+enum AiProviderCode {
+  GEMINI
+  GROQ
+  OLLAMA
+  OPENAI
+}
+
+enum AiCallStatus {
+  SUCCESS
+  ERROR
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+}
+
+enum AiSuggestionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+/// Nhà cung cấp AI (Provider Adapter). API Key mã hóa AES-256-GCM, KHÔNG bao giờ trả về frontend.
+model AiProvider {
+  id                String         @id @default(uuid()) @db.Uuid
+  code              AiProviderCode @unique
+  name              String         @db.VarChar(100)
+  enabled           Boolean        @default(false)
+  baseUrl           String         @map("base_url") @db.VarChar(500)
+  apiKeyEncrypted   String?        @map("api_key_encrypted")
+  apiKeyLast4       String?        @map("api_key_last4") @db.VarChar(8)
+  apiKeyUpdatedAt   DateTime?      @map("api_key_updated_at") @db.Timestamptz(6)
+  /// Hạn mức token/tháng do người dùng tự đặt (không giả định quota miễn phí của nhà cung cấp)
+  monthlyTokenLimit BigInt?        @map("monthly_token_limit")
+  /// true = chặn gọi khi vượt hạn mức; false = chỉ cảnh báo
+  blockOverLimit    Boolean        @default(false) @map("block_over_limit")
+  lastTestAt        DateTime?      @map("last_test_at") @db.Timestamptz(6)
+  lastTestOk        Boolean?       @map("last_test_ok")
+  lastTestMessage   String?        @map("last_test_message") @db.VarChar(1000)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?        @map("updated_by") @db.Uuid
+
+  models AiModel[]
+
+  @@map("ai_providers")
+}
+
+/// Model của từng provider. Năng lực (vision, JSON…) KHÔNG mặc định – người dùng xác nhận.
+model AiModel {
+  id                 String   @id @default(uuid()) @db.Uuid
+  providerId         String   @map("provider_id") @db.Uuid
+  modelId            String   @map("model_id") @db.VarChar(150)
+  displayName        String?  @map("display_name") @db.VarChar(200)
+  supportsVision     Boolean  @default(false) @map("supports_vision")
+  supportsJson       Boolean  @default(false) @map("supports_json")
+  supportsReasoning  Boolean  @default(false) @map("supports_reasoning")
+  contextWindow      Int?     @map("context_window")
+  /// Giá tham khảo do người dùng nhập (USD / 1 triệu token) – để ước tính chi phí
+  priceInPerMTok     Decimal? @map("price_in_per_mtok") @db.Decimal(12, 4)
+  priceOutPerMTok    Decimal? @map("price_out_per_mtok") @db.Decimal(12, 4)
+  capabilityVerified Boolean  @default(false) @map("capability_verified")
+  /// PROVIDER_LIST = lấy từ danh sách model của provider; MANUAL = người dùng thêm
+  source             String   @default("MANUAL") @db.VarChar(20)
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  provider AiProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, modelId])
+  @@map("ai_models")
+}
+
+/// Mẫu prompt theo tác vụ (có phiên bản). Seed từ mã nguồn, không chứa dữ liệu nghiệp vụ.
+model AiPromptTemplate {
+  id           String   @id @default(uuid()) @db.Uuid
+  code         String   @db.VarChar(50)
+  version      Int      @default(1)
+  name         String   @db.VarChar(200)
+  systemPrompt String   @map("system_prompt")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([code, version])
+  @@map("ai_prompt_templates")
+}
+
+/// Nhật ký mọi lần gọi AI (thành công / lỗi / chuyển provider dự phòng). Chỉ ghi thêm.
+model AiUsageLog {
+  id             String         @id @default(uuid()) @db.Uuid
+  providerCode   AiProviderCode @map("provider_code")
+  modelId        String         @map("model_id") @db.VarChar(150)
+  task           String         @db.VarChar(50)
+  projectId      String?        @map("project_id") @db.Uuid
+  conversationId String?        @map("conversation_id") @db.Uuid
+  status         AiCallStatus
+  errorCode      String?        @map("error_code") @db.VarChar(50)
+  errorMessage   String?        @map("error_message") @db.VarChar(1000)
+  inputTokens    Int?           @map("input_tokens")
+  outputTokens   Int?           @map("output_tokens")
+  totalTokens    Int?           @map("total_tokens")
+  latencyMs      Int            @map("latency_ms")
+  /// Ước tính theo giá người dùng nhập (USD); null khi chưa nhập giá
+  estimatedCost  Decimal?       @map("estimated_cost") @db.Decimal(14, 6)
+  attemptNo      Int            @default(1) @map("attempt_no")
+  isFallback     Boolean        @default(false) @map("is_fallback")
+  createdBy      String?        @map("created_by") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([providerCode, createdAt])
+  @@index([projectId])
+  @@map("ai_usage_logs")
+}
+
+/// Hội thoại AI theo dự án
+model AiConversation {
+  id        String    @id @default(uuid()) @db.Uuid
+  projectId String    @map("project_id") @db.Uuid
+  title     String    @db.VarChar(255)
+  createdBy String?   @map("created_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  project     Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  messages    AiMessage[]
+  suggestions AiSuggestion[]
+
+  @@index([projectId, deletedAt])
+  @@map("ai_conversations")
+}
+
+/// Tin nhắn hội thoại – lịch sử chỉ ghi thêm. Kết quả AI có cấu trúc lưu ở `result`, mỗi mục gắn nguồn
+/// (EXTRACTED = lấy từ hồ sơ, INFERRED = AI suy luận, USER_INPUT = người dùng nhập, UNVERIFIED = chưa xác minh).
+model AiMessage {
+  id             String          @id @default(uuid()) @db.Uuid
+  conversationId String          @map("conversation_id") @db.Uuid
+  role           AiMessageRole
+  task           String          @default("CHAT") @db.VarChar(50)
+  content        String
+  result         Json?
+  /// Tài liệu đính kèm đã gửi AI: [{documentId, versionNo, fileName, pages, mode}]
+  attachments    Json            @default("[]")
+  providerCode   AiProviderCode? @map("provider_code")
+  modelId        String?         @map("model_id") @db.VarChar(150)
+  usageLogId     String?         @map("usage_log_id") @db.Uuid
+  status         String          @default("OK") @db.VarChar(20)
+  errorMessage   String?         @map("error_message") @db.VarChar(1000)
+  createdBy      String?         @map("created_by") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  suggestions  AiSuggestion[]
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+/// Đề xuất của AI (vd. dòng BOQ) – luôn ở trạng thái chờ người dùng xác nhận; AI không đặt giá vốn, margin.
+model AiSuggestion {
+  id             String             @id @default(uuid()) @db.Uuid
+  projectId      String             @map("project_id") @db.Uuid
+  conversationId String             @map("conversation_id") @db.Uuid
+  messageId      String             @map("message_id") @db.Uuid
+  kind           String             @default("BOQ_ITEM") @db.VarChar(30)
+  status         AiSuggestionStatus @default(PENDING)
+  payload        Json
+  boqItemId      String?            @map("boq_item_id") @db.Uuid
+  decidedBy      String?            @map("decided_by") @db.Uuid
+  decidedAt      DateTime?          @map("decided_at") @db.Timestamptz(6)
+  decisionNote   String?            @map("decision_note") @db.VarChar(1000)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project      Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  message      AiMessage      @relation(fields: [messageId], references: [id], onDelete: Restrict)
+
+  @@index([projectId, status])
+  @@map("ai_suggestions")
 }

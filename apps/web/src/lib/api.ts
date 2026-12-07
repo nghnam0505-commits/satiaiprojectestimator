@@ -8,6 +8,8 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public errors?: { field: string; message: string }[],
+    /** Toàn bộ nội dung lỗi (VD: code CONFIDENTIAL_CONFIRM_REQUIRED) */
+    public body?: Record<string, unknown> | null,
   ) {
     super(message);
   }
@@ -17,7 +19,7 @@ async function handle<T>(res: Response): Promise<T> {
   const text = await res.text();
   const body = text ? JSON.parse(text) : null;
   if (!res.ok) {
-    throw new ApiError(res.status, body?.message ?? `Lỗi ${res.status}`, body?.errors);
+    throw new ApiError(res.status, body?.message ?? `Lỗi ${res.status}`, body?.errors, body);
   }
   return body as T;
 }

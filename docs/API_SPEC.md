@@ -1,4 +1,4 @@
-# Đặc tả REST API (Sprint 1–5)
+# Đặc tả REST API (Sprint 1–6)
 
 Base URL: `http://localhost:4000/api` · JSON UTF-8 · Tiền và số thập phân trả về dạng **chuỗi** · Ngày `YYYY-MM-DD`
 
@@ -135,9 +135,32 @@ Tỷ lệ gửi dạng chuỗi thập phân 0–1 (`"0.2"` = 20%); tiền là ch
 
 Bản ghi xuất file: `{id, docType, format, refRevisionNo, isDraft, isConfidential, fileName, sizeBytes, sha256, totals, createdAt, downloadPath}`.
 
+## AI (Sprint 6)
+
+API Key chỉ được gửi lên, **không bao giờ trả về**. AI chỉ được gọi từ `POST /ai/conversations/:id/messages`.
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET | `/ai/providers` | `{providers: [{code, name, enabled, baseUrl, hasApiKey, apiKeyLast4, needsKey, external, monthlyTokenLimit, blockOverLimit, usedTokensThisMonth, overLimit, lastTest*, models[]}], encryptionConfigured, routing}` |
+| PUT | `/ai/providers/:code` | `{enabled, baseUrl, monthlyTokenLimit, blockOverLimit}` – 400 khi bật provider cần key mà chưa có key |
+| PUT / DELETE | `/ai/providers/:code/key` | Lưu `{apiKey}` (mã hóa) / xóa key (tắt provider) |
+| POST | `/ai/providers/:code/test` | Gọi danh sách model → `{ok, message, models}`; lưu model mới (không gán năng lực) |
+| POST | `/ai/providers/:code/models` · PUT `/ai/models/:id` | Thêm / sửa model `{modelId, displayName, supportsVision, supportsJson, supportsReasoning, contextWindow, priceInPerMTok, priceOutPerMTok, capabilityVerified, isActive}` |
+| PUT | `/ai/routing` | `{primaryModelId, fallbackModelIds (≤5, khác model mặc định), visionModelId (phải có supportsVision)}` |
+| GET | `/ai/usage?projectId=&status=&limit=` | `{monthStart, summary (tháng VN theo provider/trạng thái), logs}` |
+| GET | `/ai/prompts` | Mẫu prompt |
+| GET / POST | `/ai/conversations?projectId=` | Danh sách / tạo `{projectId, title}` |
+| GET / DELETE | `/ai/conversations/:id[?confirm=true]` | Chi tiết (tin nhắn + đề xuất) / xóa mềm (bắt buộc `confirm=true`) |
+| POST | `/ai/conversations/:id/messages` | `{task: CHAT\|ANALYZE\|BOQ_SUGGEST, content, attachments: [{documentId, pages?, mode: TEXT\|IMAGE}] (≤5), confirmConfidential}` → `{userMessage, assistantMessage, suggestions, attempts, warnings}`. **409** `code: CONFIDENTIAL_CONFIRM_REQUIRED` khi có tài liệu mật và provider bên ngoài mà chưa xác nhận. Lỗi AI không trả 5xx: tin nhắn trả lời có `status: ERROR` + `errorMessage` |
+| GET | `/ai/suggestions?projectId=&status=` | Đề xuất BOQ |
+| POST | `/ai/suggestions/:id/accept` | `{categoryId, itemType, name, description, unitName, quantity, quantityBasis}` – có khối lượng phải có cơ sở; tạo dòng BOQ Nháp `costSource NONE`, `sourceType AI_SUGGESTION`; 409 nếu đã xử lý |
+| POST | `/ai/suggestions/:id/reject` | `{note}` |
+
 ## Document processor (nội bộ, cổng 8001)
 - `POST /excel/rows` (multipart: file, sheet, start_row, end_row?, columns?) – trả `{rows: [{row, cells: {A: {v, t: n|s|b|d|e, f, err?, noCache?}}}]}`
 | Method | Path | Mô tả |
 |---|---|---|
 | GET | `/health` | Trạng thái + năng lực hiện có (`excel_inspect: true`, pdf/dxf/dwg/ocr: false) |
 | POST | `/excel/inspect` | multipart `file` (.xlsx/.xlsm) → báo cáo cấu trúc (xem DOCUMENT_PROCESSING.md) |
+| POST | `/pdf/text` | multipart `file` (.pdf), `pages` "1,3" (tùy chọn) → `{page_count, pages: [{page, text, chars, has_text, width_pt, height_pt}], method, ocr: false}` |
+| POST | `/pdf/render` | multipart `file`, `page`, `dpi` (mặc định 110, cạnh dài ≤ 1600 px) → `image/png` |

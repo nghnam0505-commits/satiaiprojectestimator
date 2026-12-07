@@ -10,6 +10,9 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   DEFAULT_USER_EMAIL: z.string().email().default('admin@satigroup.local'),
   DOCUMENT_PROCESSOR_URL: z.string().url().default('http://localhost:8001'),
+  /** Khóa mã hóa API Key AI (base64 của 32 byte). Trống = chưa lưu được API Key */
+  APP_ENCRYPTION_KEY: z.string().optional().default(''),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(5000).max(600000).default(120000),
 });
 
 export type AppEnv = z.infer<typeof envSchema> & { storageRootAbs: string };

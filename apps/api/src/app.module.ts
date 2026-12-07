@@ -13,9 +13,10 @@ import { BoqModule } from './boq/boq.module';
 import { EstimatesModule } from './estimates/estimates.module';
 import { ExportsModule } from './exports/exports.module';
 import { QuotationsModule } from './quotations/quotations.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule, CustomersModule, ProjectsModule, DocumentsModule, DashboardModule, MaterialsModule, ImportsModule, BoqModule, EstimatesModule, ExportsModule, QuotationsModule],
+  imports: [PrismaModule, CommonModule, AuditModule, CustomersModule, ProjectsModule, DocumentsModule, DashboardModule, MaterialsModule, ImportsModule, BoqModule, EstimatesModule, ExportsModule, QuotationsModule, AiModule],
   controllers: [HealthController],
 })
 export class AppModule {}

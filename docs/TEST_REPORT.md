@@ -1,4 +1,34 @@
-# Báo cáo kiểm thử – Sprint 0 → 5
+# Báo cáo kiểm thử – Sprint 0 → 6
+
+## Sprint 6 – Tích hợp AI (07/12/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ**. UI: `node apps/web/e2e/smoke.mjs` trên bản build production + máy chủ AI giả lập → **53/53 bước**, không lỗi console.
+
+> **Quan trọng:** mọi kiểm thử AI dùng **máy chủ AI giả lập** (`apps/api/test/ai-stub-server.js`, mô phỏng API OpenAI-compatible và Gemini, kể cả lỗi 429). Chưa kiểm thử với Gemini/Groq/OpenAI/Ollama thật: môi trường phát triển không có API Key và mạng tới api.groq.com, api.openai.com, ollama.com bị chặn. Người dùng cần nhập key thật và bấm “Kiểm tra kết nối” để xác nhận.
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck (5 workspace) + Ruff | Đạt, 0 lỗi |
+| Unit – shared-types (7 test mới `ai.test.ts`) | **36/36** |
+| Unit – api (21 test mới `ai.spec.ts`: mã hóa AES-GCM, adapter OpenAI/Gemini với fetch giả lập, ánh xạ lỗi 401/403/429/5xx, không lộ key, đọc JSON, kiểm tra nguồn, bỏ giá/khối lượng không cơ sở, ước tính chi phí, tháng giờ VN) / calculation-engine / web | **50/50** · **65/65** · **10/10** |
+| Integration – API + PostgreSQL thật | **118/118** (20 test mới trong `ai.e2e-spec.ts`) |
+| Document processor (Pytest) | **16/16** (4 test mới: PDF chữ theo trang, trang không có chữ, chọn trang, ảnh trang) |
+| UI thao tác thực tế (Chrome headless) | **53/53 bước** (6 bước mới: lưu key + bật + kiểm tra kết nối, đánh dấu vision + định tuyến, hỏi đáp có chuyển model dự phòng, phân tích hồ sơ mật có xác nhận, đề xuất BOQ → duyệt thành dòng BOQ, nhật ký AI). Bước AI tự trả cấu hình về trạng thái ban đầu |
+
+### Đối chiếu yêu cầu an toàn AI
+
+| Yêu cầu | Kết quả |
+|---|---|
+| API Key mã hóa ở backend, không trả về frontend, không ghi log | Đạt – DB chỉ có `v1:…` (không chứa key), phản hồi API/nhật ký AI/audit/HTML trang không chứa key; lỗi của provider được che key |
+| Không gửi tài liệu khi người dùng chưa bấm gửi | Đạt – chỉ endpoint gửi tin nhắn gọi AI; không có tác vụ nền |
+| Cảnh báo trước khi gửi tài liệu mật ra AI bên ngoài | Đạt – 409 + hộp thoại; không tạo tin nhắn khi chưa xác nhận; ghi audit khi gửi |
+| Không giả định model hỗ trợ ảnh | Đạt – model lấy từ provider có vision = false; định tuyến từ chối model đọc ảnh chưa đánh dấu; chế độ ảnh chỉ dùng model đã đánh dấu |
+| Không giả định quota miễn phí | Đạt – hạn mức do người dùng đặt; chặn hoặc cảnh báo khi vượt |
+| AI không đặt giá / margin, không tự duyệt | Đạt – prompt cấm giá; kết quả bỏ mọi trường giá; đề xuất ở trạng thái chờ duyệt; dòng BOQ tạo ra có `costSource NONE`, không giá, trạng thái Nháp |
+| Không tạo khối lượng chính thức khi không có cơ sở | Đạt – khối lượng AI không kèm cơ sở bị bỏ; duyệt có khối lượng bắt buộc nhập cơ sở (400 nếu thiếu) |
+| Phân biệt nguồn thông tin | Đạt – mỗi ý có EXTRACTED/USER_INPUT/INFERRED/UNVERIFIED; EXTRACTED không có hồ sơ → UNVERIFIED |
+| Tự chuyển model dự phòng, ghi nhật ký mọi lần gọi | Đạt – 429 → model kế tiếp; nhật ký có cả lần lỗi; nhật ký và tin nhắn không sửa/xóa được (trigger) |
+
 
 ## Sprint 5 – Xuất file & Báo giá khách hàng (07/12/2026)
 

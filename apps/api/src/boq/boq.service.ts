@@ -147,7 +147,10 @@ export class BoqService {
   }
 
   // ───────── Dòng BOQ ─────────
-  async createItem(projectId: string, input: BoqItemInput) {
+  /**
+   * `fromAi`: dòng tạo từ đề xuất AI đã được người dùng duyệt – ghi nguồn AI_SUGGESTION và chạy `afterCreate` trong cùng giao dịch.
+   */
+  async createItem(projectId: string, input: BoqItemInput, fromAi?: { reference: string; note: string | null; afterCreate: (tx: Tx, itemId: string, userId: string | null) => Promise<void> }) {
     const sheet = await this.sheetByProject(projectId);
     const userId = await this.currentUser.getId();
     return this.prisma.$transaction(async (tx) => {
@@ -155,10 +158,14 @@ export class BoqService {
       const data = await this.buildItemData(tx, input);
       const code = await this.nextCode(tx, sheet.id);
       const item = await tx.boqItem.create({
-        data: { ...data, sheetId: sheet.id, code, sourceType: input.formulaType === 'DRAWING' ? 'DRAWING' : 'MANUAL', sortOrder: await this.nextSort(tx, input.categoryId), createdBy: userId, updatedBy: userId },
+        data: { ...data, sheetId: sheet.id, code, sourceType: fromAi ? 'AI_SUGGESTION' : input.formulaType === 'DRAWING' ? 'DRAWING' : 'MANUAL', sortOrder: await this.nextSort(tx, input.categoryId), createdBy: userId, updatedBy: userId },
       });
       if (input.formulaType === 'DRAWING') {
         await tx.boqItemSource.create({ data: { itemId: item.id, sourceType: 'DRAWING', reference: input.drawingRef, method: 'Người dùng đo/đếm trên bản vẽ', verificationStatus: 'USER_ENTERED', createdBy: userId } });
+      }
+      if (fromAi) {
+        await tx.boqItemSource.create({ data: { itemId: item.id, sourceType: 'AI_SUGGESTION', reference: fromAi.reference.slice(0, 255), method: 'AI đề xuất – người dùng duyệt', verificationStatus: 'USER_CONFIRMED', note: fromAi.note?.slice(0, 1000) ?? null, createdBy: userId } });
+        await fromAi.afterCreate(tx, item.id, userId);
       }
       await this.touch(tx, sheet.id, userId);
       await this.audit.log({ entityType: 'boq_item', entityId: item.id, action: 'CREATE', after: item, userId }, tx);

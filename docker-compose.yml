@@ -43,6 +43,9 @@ services:
       CORS_ORIGIN: http://localhost:3000
       DEFAULT_USER_EMAIL: ${DEFAULT_USER_EMAIL:-admin@satigroup.local}
       DOCUMENT_PROCESSOR_URL: http://document-processor:8001
+      # Sprint 6 – khóa mã hóa API Key AI (bắt buộc để lưu key) và thời gian chờ gọi AI
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-120000}
     volumes:
       - ./storage:/data/storage
     ports:

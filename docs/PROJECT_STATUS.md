@@ -1,6 +1,6 @@
 # Trạng thái dự án – SATI AI Project Estimator
 
-Cập nhật: 07/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 5 đã xong (chờ review PR), chuẩn bị Sprint 6**
+Cập nhật: 07/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 6 đã xong (chờ review PR)**
 
 ## 1. Module đã hoàn thành (đã kiểm thử)
 
@@ -38,21 +38,24 @@ Cập nhật: 07/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Spri
 | Sprint 5 – Xuất BOQ, dự toán nội bộ | BOQ chi tiết (đóng dấu “TÀI LIỆU NỘI BỘ – CÓ GIÁ VỐN”); dự toán nội bộ theo phiên bản đã lưu: chi tiết dòng (giá vốn, phân bổ, giá thành, margin, giá bán, lợi nhuận), tổng hợp chi phí, theo bộ môn / loại chi phí / NCC (đóng dấu “TÀI LIỆU BẢO MẬT”) | e2e + UI |
 | Sprint 5 – Báo giá khách hàng (11.4) | Chỉ lập từ phiên bản dự toán **đã duyệt nội bộ**; số BG-YYYY-NNNN; giá, thuế, tổng sao chép nguyên từ phiên bản (không sửa tay); dòng báo giá không có cột giá vốn; điều khoản không điền sẵn; phát hành L1, L2… là snapshot bất biến (trigger) gồm cả thông tin công ty lúc phát hành; sửa đổi → bản mới; hủy phải ghi lý do; bản nháp xuất ra đóng dấu “BẢN NHÁP”. Kiểm tra tự động: file gửi khách (3 định dạng) không chứa “giá vốn/giá thành/lợi nhuận/margin” và không chứa số giá vốn | e2e + UI |
 | Sprint 5 – Nhật ký xuất file, báo cáo | Mỗi lần xuất tạo file mới (không ghi đè) + bản ghi `export_logs` (SHA-256, dung lượng, tổng tiền, người xuất – trigger chỉ ghi thêm); trang Báo cáo tách **tài liệu nội bộ** và **tài liệu gửi khách hàng**, tải lại file cũ | e2e + UI |
+| Sprint 6 – Xử lý PDF | Chữ theo trang (phát hiện trang không có lớp chữ), ảnh PNG trang PDF; chưa OCR | 4 test Python + e2e |
+| Sprint 6 – AI Provider Manager (Module 11) | Gemini, Groq, Ollama, OpenAI; API Key mã hóa AES-256-GCM ở backend (không trả về, không ghi log, chỉ 4 ký tự cuối); bật/tắt; kiểm tra kết nối lấy danh sách model; năng lực model do người dùng xác nhận; giá tham khảo; định tuyến model mặc định + tối đa 5 model dự phòng + model đọc ảnh; hạn mức token/tháng tự đặt (chặn hoặc cảnh báo); nhật ký mọi lần gọi (token, thời gian, chi phí ước tính, lỗi, dự phòng) – chỉ ghi thêm | 21 unit + e2e + UI (máy chủ AI giả lập) |
+| Sprint 6 – AI Project Assistant (Module 03) | Hội thoại theo dự án; hỏi đáp; phân tích yêu cầu 8 mục (tóm tắt, phạm vi, nhóm hạng mục, thông tin thiếu, câu hỏi khảo sát, đề xuất phương án, rủi ro, tiến độ sơ bộ) có nhãn nguồn; gửi PDF (chữ/ảnh trang) và ảnh JPG/PNG khi người dùng chọn; xác nhận bắt buộc với tài liệu mật gửi ra ngoài | e2e + UI (máy chủ AI giả lập) |
+| Sprint 6 – AI đề xuất BOQ (Module 10, phần đề xuất) | Đề xuất hạng mục chờ duyệt, không giá; khối lượng không có cơ sở bị bỏ; duyệt → dòng BOQ Nháp không giá vốn, ghi nguồn AI; bỏ đề xuất có ghi chú | e2e + UI |
 | Audit trail | Ghi before/after cho tạo/sửa/xóa/đổi trạng thái/tải tài liệu, xem trên trang dự án | Integration |
 
 ## 2. Module đang thực hiện
 
-Không có. Sprint 2–4 đã merge vào `main` (PR #1–#3). Sprint 5 (nhánh `sprint-5-export`) chờ review.
+Không có. Sprint 2–4 đã merge vào `main` (PR #1–#3). Sprint 5 (PR #4) và Sprint 6 (nhánh `sprint-6-ai`) chờ review.
 
 ## 3. Module chưa thực hiện
 
 | Module | Sprint dự kiến |
 |---|---|
 | Gợi ý khối lượng phụ tự động từ định mức (ống/m cáp, phụ kiện/thiết bị…) – hiện chọn định mức cho từng dòng | S5–S6 |
-| Thư viện đơn giá nhân công (`labor_rates`) – hiện nhân công là dòng BOQ loại “Nhân công” (chuyển từ S5, xem §4) | S6 |
-| Xuất thuyết minh kỹ thuật (11.1) và kế hoạch thi công (11.5) – cần dữ liệu phương án thiết kế / AI của S6 | S6 |
-| Module 03, 05, 10, 11 – AI Assistant, AI Design, AI Estimation, AI Provider Manager | S6 |
-| Module 04 – PDF/ảnh/OCR, DXF/DWG | S6–S7 |
+| Thư viện đơn giá nhân công (`labor_rates`) – hiện nhân công là dòng BOQ loại “Nhân công” (chuyển từ S6, xem §4) | S7 |
+| Module 05 – Phương án thiết kế (AI Draft → Duyệt → BOQ); xuất thuyết minh kỹ thuật (11.1) và kế hoạch thi công (11.5) | S7 |
+| Module 04 – OCR, DXF/DWG | S7 |
 | Đăng nhập, kiểm tra quyền backend (gồm quyền thêm/sửa/xóa/duyệt dòng BOQ theo vai trò), backup/restore, đóng gói cài đặt | S8 |
 
 ## 4. Lỗi / hạn chế còn tồn tại
@@ -80,12 +83,17 @@ Không có. Sprint 2–4 đã merge vào `main` (PR #1–#3). Sprint 5 (nhánh `
 17. **Thư viện đơn giá nhân công chưa làm** (đã hứa ở Sprint 4 cho S5): Sprint 5 tập trung toàn bộ cho xuất file + báo giá; chuyển sang S6. Hiện nhân công vẫn nhập là dòng BOQ loại “Nhân công” với giá có ghi nguồn.
 18. Xuất thuyết minh kỹ thuật (11.1) và kế hoạch thi công (11.5) chưa làm vì cần dữ liệu phương án thiết kế / tiến độ (S6).
 19. Báo giá chưa có chỉnh sửa mô tả từng dòng riêng cho khách (dòng lấy nguyên tên/mô tả từ BOQ) – sửa ở BOQ, lưu + duyệt dự toán mới rồi “Cập nhật giá từ dự toán”.
+20. **AI chưa kiểm thử với nhà cung cấp thật**: môi trường phát triển không có API Key và bị chặn mạng tới Groq/OpenAI/Ollama; toàn bộ kiểm thử dùng máy chủ AI giả lập. Cần người dùng nhập key và bấm “Kiểm tra kết nối”.
+21. AI: chưa có OCR – PDF scan chỉ đọc được qua model có vision (chế độ “Ảnh trang”, tối đa 5 trang/tài liệu). Ngữ cảnh gửi AI giới hạn 60.000 ký tự chữ/lần (cắt và báo rõ trang dừng).
+22. AI: gọi đồng bộ (chờ tối đa `AI_TIMEOUT_MS` × số model trong chuỗi dự phòng); chưa có hàng đợi/streaming. Chi phí ước tính tính bằng USD theo giá người dùng nhập.
+23. AI: mẫu prompt v1 lưu trong DB nhưng chưa có giao diện sửa (xem qua `GET /ai/prompts`).
+24. Sprint 6 dời sang S7: phương án thiết kế (Module 05), thuyết minh 11.1, kế hoạch thi công 11.5, đơn giá nhân công – Sprint 6 tập trung toàn bộ cho tích hợp AI an toàn.
 
-## 5. Công việc tiếp theo (Sprint 6 – AI)
+## 5. Công việc tiếp theo (Sprint 7)
 
-1. AI Provider Manager (Gemini, Groq, Ollama, OpenAI), API Key mã hóa ở backend, theo dõi token/lỗi.
-2. AI Project Assistant theo dự án, phân tích văn bản/PDF/ảnh, đề xuất BOQ ở trạng thái chờ duyệt (AI không đặt giá vốn/margin).
-3. Thư viện đơn giá nhân công; xuất thuyết minh kỹ thuật và kế hoạch thi công.
+1. Kiểm tra AI với provider thật trên máy SatiGroup (Gemini/Groq/OpenAI/Ollama).
+2. Module 05 – Phương án thiết kế theo bộ môn (AI Draft → chờ duyệt → duyệt → chuyển BOQ); xuất thuyết minh kỹ thuật (11.1), kế hoạch thi công (11.5).
+3. Thư viện đơn giá nhân công; DXF (ezdxf) – layer, block, đo đếm; OCR cho PDF scan.
 
 ## 6. Tiêu chí nghiệm thu Phase 1 chưa đạt (Phần 21)
 
@@ -99,9 +107,9 @@ Không có. Sprint 2–4 đã merge vào `main` (PR #1–#3). Sprint 5 (nhánh `
 | 8–11 | Chi phí, Margin, VAT, dự toán nội bộ | **Đạt** (S4) |
 | 12 | Báo giá khách hàng | **Đạt** (S5) |
 | 13 | Xuất Excel/Word/PDF | **Đạt** cho BOQ, dự toán nội bộ, báo giá (thuyết minh/kế hoạch thi công ở S6) |
-| 14–15 | AI Provider Manager, provider thật | Chưa |
+| 14–15 | AI Provider Manager, provider thật | **Đạt phần mềm** (S6, kiểm thử với máy chủ giả lập); chờ xác nhận với provider thật |
 | 16 | Quản lý file dự án | **Đạt** |
 | 17 | Backup/restore | Chưa |
 | 18 | Hướng dẫn cài đặt | **Đạt** (bản Sprint 1) |
-| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S5 |
-| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S5 |
+| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S6 |
+| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S6 |
