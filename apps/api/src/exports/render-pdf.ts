@@ -67,6 +67,8 @@ export async function renderPdf(m: DocModel): Promise<Buffer> {
     doc.font('R').text(x.value, left + 112, y, { width: contentW - 112 });
     doc.y = Math.max(doc.y, y + h1);
   }
+  if (m.intro?.length) doc.moveDown(0.4);
+  for (const line of m.intro ?? []) { doc.moveDown(0.1); doc.font('R').fontSize(9).fillColor('#000').text(line, left, doc.y, { width: contentW, oblique: true } as PDFKit.Mixins.TextOptions); }
   doc.moveDown(0.6);
 
   m.tables.forEach((t, ti) => {
@@ -100,6 +102,8 @@ export async function renderPdf(m: DocModel): Promise<Buffer> {
     text(s.heading, { font: 'B', size: 10, color: NAVY, gap: 0.2 });
     for (const line of s.lines) { ensure(14); text(`• ${line}`, { size: 9 }); }
   }
+  if (m.closing?.length) { ensure(30); doc.moveDown(0.8); }
+  for (const line of m.closing ?? []) doc.font('R').fontSize(9).fillColor('#000').text(line, left, doc.y, { width: contentW, oblique: true } as PDFKit.Mixins.TextOptions);
   if (m.signatures.length) {
     ensure(110);
     doc.moveDown(1.5);
@@ -107,6 +111,7 @@ export async function renderPdf(m: DocModel): Promise<Buffer> {
     const w = contentW / m.signatures.length;
     m.signatures.forEach((s, i) => {
       doc.font('B').fontSize(9).fillColor('#000').text(s.title, left + i * w, y, { width: w, align: 'center' });
+      if (s.subtitle) doc.font('B').fontSize(9).text(s.subtitle, left + i * w, doc.y, { width: w, align: 'center' });
       doc.font('R').fontSize(8).text('(Ký, ghi rõ họ tên)', left + i * w, doc.y, { width: w, align: 'center' });
       if (s.name) doc.font('B').fontSize(9).text(s.name, left + i * w, y + 80, { width: w, align: 'center' });
     });

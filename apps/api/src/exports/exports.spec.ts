@@ -4,54 +4,12 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
-import { buildInternalEstimateDoc, buildQuotationDoc, EstimateSnapshot, QuotationSnapshot } from './builders';
+import { buildInternalEstimateDoc, buildQuotationDoc } from './builders';
+import { sampleCompany as company, sampleEstimate as snapshot, sampleQuotation as quotation } from './sample-data';
 import { docText, fmtMoney, fmtPct, fmtQty } from './doc-model';
 import { renderDocx } from './render-docx';
 import { renderPdf } from './render-pdf';
 import { renderXlsx } from './render-xlsx';
-
-const company = { name: 'Công ty Kiểm Thử ABC', address: 'Số 1 Đường Thử, Quận Một', taxCode: '0101234567', phone: '028 0000 0000', email: 'kt@example.com', representative: 'Nguyễn Văn Thử', representativeTitle: 'Giám đốc' };
-
-/** Ví dụ Phần 17.4/17.5: vật tư 500 tr, nhân công 100 tr, chi phí khác 60 tr, margin 20% */
-const quotation: QuotationSnapshot = {
-  code: 'BG-2026-0001', title: 'Báo giá cải tạo văn phòng – hạng mục điện, mạng', status: 'ISSUED', revisionNo: 1, quoteDate: '2026-12-07', validityDays: 30,
-  project: { code: 'DA-2026-0001', name: 'Cải tạo văn phòng tầng 5' },
-  recipientName: 'Công ty Khách Hàng Đông Á', recipientAddress: 'Hà Nội', attentionTo: 'Ông Trần Văn Khách',
-  terms: { paymentTerms: 'Tạm ứng 30%, thanh toán 70% khi nghiệm thu', deliveryTerms: '30 ngày', warrantyTerms: '12 tháng', otherTerms: null },
-  note: null,
-  items: [
-    { disciplineName: 'Điện', categoryName: 'Dây dẫn', code: 'BOQ-0001', name: 'Cáp điện Cu/PVC 2×2,5mm²', description: 'Ruột đồng, cách điện PVC', brand: 'Cadivi', model: 'VCm', origin: 'Việt Nam', unitName: 'm', quantity: '1000', unitPrice: '687500', amount: '687500000', taxCode: 'VAT8' },
-    { disciplineName: 'Mạng và CNTT', categoryName: 'Nhân công', code: 'BOQ-0002', name: 'Nhân công kéo cáp, đấu nối', description: null, brand: null, model: null, origin: null, unitName: 'gói', quantity: '1', unitPrice: '137500000', amount: '137500000', taxCode: 'VAT10' },
-  ],
-  totals: { subtotal: '825000000', discount: '0', afterDiscount: '825000000', vatTotal: '68750000', totalPayment: '893750000', vatByRate: [{ key: 'VAT8', rate: '0.08', vat: '55000000' }, { key: 'VAT10', rate: '0.1', vat: '13750000' }] },
-};
-
-const snapshot: EstimateSnapshot = {
-  project: { code: 'DA-2026-0001', name: 'Cải tạo văn phòng tầng 5', budgetVnd: '850000000', customer: { name: 'Công ty Khách Hàng Đông Á' } },
-  settings: { targetMargin: '0.2', discountRate: null, discountAmount: null, contingencyMode: 'NONE', contingencyRate: null, contingencyAmount: null, contingencyBase: null, contingencyNote: null, note: null },
-  disciplines: [{ id: 'd1', name: 'Điện' }, { id: 'd2', name: 'Mạng và CNTT' }],
-  categories: [{ id: 'c1', code: 'ELEC.01', name: 'Dây dẫn', disciplineId: 'd1' }, { id: 'c2', code: 'NET.01', name: 'Nhân công', disciplineId: 'd2' }],
-  costs: [
-    { kind: 'DIRECT', category: 'DIRECT_TRANSPORT', name: 'Vận chuyển', computedAmount: '20000000', mode: 'AMOUNT', rate: null, base: null, note: null },
-    { kind: 'INDIRECT', category: 'PROJECT_MANAGEMENT', name: 'Quản lý', computedAmount: '30000000', mode: 'AMOUNT', rate: null, base: null, note: null },
-    { kind: 'INDIRECT', category: 'OTHER_INDIRECT', name: 'Chi phí khác', computedAmount: '10000000', mode: 'AMOUNT', rate: null, base: null, note: null },
-  ],
-  lines: [
-    { code: 'BOQ-0001', name: 'Cáp điện Cu/PVC 2×2,5mm²', description: null, brand: null, model: null, origin: 'Việt Nam', unitName: 'm', itemType: 'MATERIAL', quantity: '1000', taxCode: 'VAT8', categoryId: 'c1', disciplineId: 'd1', overrideNote: null,
-      calc: { directCost: '500000000', allocatedCost: '50000000', fullCost: '550000000', appliedMargin: '0.2', marginSource: 'PROJECT', unitSellPrice: '687500', sellAmount: '687500000', discount: '0', netAmount: '687500000', vat: '55000000', profit: '137500000', actualMargin: '0.2' } },
-    { code: 'BOQ-0002', name: 'Nhân công kéo cáp, đấu nối', description: null, brand: null, model: null, origin: null, unitName: 'gói', itemType: 'LABOR', quantity: '1', taxCode: 'VAT10', categoryId: 'c2', disciplineId: 'd2', overrideNote: null,
-      calc: { directCost: '100000000', allocatedCost: '10000000', fullCost: '110000000', appliedMargin: '0.2', marginSource: 'PROJECT', unitSellPrice: '137500000', sellAmount: '137500000', discount: '0', netAmount: '137500000', vat: '13750000', profit: '27500000', actualMargin: '0.2' } },
-  ],
-  result: {
-    boqDirect: '600000000', extraDirect: '20000000', directTotal: '620000000', indirectTotal: '40000000', contingency: '0', totalCost: '660000000', sellBeforeDiscount: '825000000',
-    discountTotal: '0', sellingPrice: '825000000', profit: '165000000', actualMargin: '0.2', targetMargin: '0.2', marginGap: '0', vatTotal: '68750000',
-    vatByRate: [{ key: 'VAT8', rate: '0.08', base: '687500000', vat: '55000000' }], vatComplete: true, totalPayment: '893750000',
-    byDiscipline: { d1: { directCost: '500000000', fullCost: '550000000', netAmount: '687500000', profit: '137500000', actualMargin: '0.2', targetMargin: '0.2', costShare: '0.833333', lines: 1 } },
-    byItemType: {}, bySupplier: {}, warnings: [],
-  },
-  budget: { budgetVnd: '850000000', overBudget: true },
-  boqRevisionNo: 1,
-};
 
 const COST_MARKERS = ['giá vốn', 'giá thành', 'lợi nhuận', 'margin', '550.000.000', '500.000.000', '660.000.000'];
 
@@ -153,5 +111,22 @@ describe('Xuất file thật – mở lại được, tiếng Việt đúng', ()
     }
     const internalPdf = await renderPdf(internal);
     expect(internalPdf.length).toBeGreaterThan(5000);
+  });
+});
+
+describe('Mẫu chuẩn SatiGroup v1', () => {
+  it('báo giá: lời mở đầu, đơn vị tiền, thông tin chuyển khoản, câu kết, ô ký có chức vụ', () => {
+    const m = buildQuotationDoc(quotation, { ...company, bankAccount: '0123456789', bankName: 'Ngân hàng Thử' }, null);
+    expect(m.intro?.join(' ')).toContain('Đơn vị tiền: đồng (VND)');
+    expect(m.sections.find((s) => s.heading === 'Thông tin thanh toán')?.lines.join(' ')).toContain('0123456789');
+    expect(m.closing).toEqual(['Rất mong nhận được sự hợp tác của Quý khách.']);
+    expect(m.signatures[0]).toMatchObject({ title: 'ĐẠI DIỆN CÔNG TY', subtitle: 'GIÁM ĐỐC', name: 'Nguyễn Văn Thử' });
+  });
+  it('không khai báo tài khoản → không in mục thông tin thanh toán', () => {
+    expect(buildQuotationDoc(quotation, company, null).sections.map((s) => s.heading)).not.toContain('Thông tin thanh toán');
+  });
+  it('dự toán nội bộ có 3 ô ký: lập, kiểm tra, duyệt', () => {
+    const m = buildInternalEstimateDoc(snapshot, { revisionNo: 2, createdAt: new Date(), note: null, approval: null }, company, null);
+    expect(m.signatures.map((s) => s.title)).toEqual(['NGƯỜI LẬP', 'NGƯỜI KIỂM TRA', 'NGƯỜI DUYỆT']);
   });
 });

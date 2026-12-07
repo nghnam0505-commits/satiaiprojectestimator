@@ -78,7 +78,8 @@ export function buildBoqDoc(src: BoqSource, company: CompanyHeader | null, logo:
     ],
     tables: [{ title: 'BOQ', columns, rows, labelKey: 'desc' }],
     totals: [{ label: 'TỔNG GIÁ VỐN BOQ', value: src.summary.total.total, kind: 'money', strong: true }],
-    sections: [], signatures: [{ title: 'Người lập' }, { title: 'Người kiểm tra' }],
+    intro: ['Đơn vị tiền: đồng (VND). Giá vốn chưa gồm thuế GTGT.'],
+    sections: [], signatures: [{ title: 'NGƯỜI LẬP' }, { title: 'NGƯỜI KIỂM TRA' }],
     footer: EXPORT_FOOTER,
   };
 }
@@ -170,6 +171,7 @@ export function buildInternalEstimateDoc(
       { label: 'Tình trạng duyệt', value: rev.approval ?? 'Chưa duyệt nội bộ' },
       { label: 'BOQ', value: snap.boqRevisionNo ? `Phiên bản BOQ R${snap.boqRevisionNo}` : 'BOQ chưa lưu phiên bản' },
     ],
+    intro: ['Đơn vị tiền: đồng (VND). Giá thành, giá bán chưa gồm thuế GTGT; VAT tính riêng theo từng thuế suất.'],
     tables: [
       { title: 'Chi tiết', columns, rows, labelKey: 'desc' },
       { title: 'Tổng hợp chi phí', columns: [c('item', 'Khoản mục', 60), c('basis', 'Cách tính', 34), c('amount', 'Thành tiền', 20, 'money')], rows: costRows, labelKey: 'item' },
@@ -183,7 +185,7 @@ export function buildInternalEstimateDoc(
       ...(r.warnings.length ? [{ heading: 'Cảnh báo tại thời điểm lưu phiên bản', lines: r.warnings.map((w) => w.message) }] : []),
       ...(snap.settings.note ? [{ heading: 'Ghi chú', lines: [snap.settings.note] }] : []),
     ],
-    signatures: [{ title: 'Người lập' }, { title: 'Người duyệt' }],
+    signatures: [{ title: 'NGƯỜI LẬP' }, { title: 'NGƯỜI KIỂM TRA' }, { title: 'NGƯỜI DUYỆT' }],
     footer: EXPORT_FOOTER,
   };
 }
@@ -268,10 +270,21 @@ export function buildQuotationDoc(q: QuotationSnapshot, company: CompanyHeader |
       ...(q.recipientAddress ? [{ label: 'Địa chỉ', value: q.recipientAddress }] : []),
       { label: 'Dự án', value: q.project.name },
     ],
+    intro: [
+      `${company?.name ?? 'Chúng tôi'} trân trọng cảm ơn Quý khách đã quan tâm và xin gửi báo giá như sau.`,
+      'Đơn vị tiền: đồng (VND). Đơn giá, thành tiền chưa gồm thuế GTGT; thuế GTGT tính riêng theo từng thuế suất.',
+    ],
     tables: [{ title: 'Báo giá', columns, rows, labelKey: 'desc' }],
     totals, amountInWords: `Bằng chữ: ${vndInWords(t.totalPayment)}.`,
-    sections: [...(terms.length ? [{ heading: 'Điều khoản thương mại', lines: terms }] : []), ...(q.note ? [{ heading: 'Ghi chú', lines: [q.note] }] : [])],
-    signatures: [{ title: company?.representativeTitle ? `${company.representativeTitle.toUpperCase()}` : 'ĐẠI DIỆN CÔNG TY', name: company?.representative ?? null }],
+    sections: [
+      ...(terms.length ? [{ heading: 'Điều khoản thương mại', lines: terms }] : []),
+      ...(company?.bankAccount ? [{ heading: 'Thông tin thanh toán', lines: [
+        `Đơn vị thụ hưởng: ${company.name}`, `Số tài khoản: ${company.bankAccount}${company.bankName ? ` – ${company.bankName}` : ''}`,
+      ] }] : []),
+      ...(q.note ? [{ heading: 'Ghi chú', lines: [q.note] }] : []),
+    ],
+    closing: ['Rất mong nhận được sự hợp tác của Quý khách.'],
+    signatures: [{ title: 'ĐẠI DIỆN CÔNG TY', subtitle: company?.representativeTitle ? company.representativeTitle.toUpperCase() : null, name: company?.representative ?? null }],
     footer: EXPORT_FOOTER,
   };
 }

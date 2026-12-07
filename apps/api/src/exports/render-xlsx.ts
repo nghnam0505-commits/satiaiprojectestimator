@@ -60,6 +60,13 @@ function header(ws: ExcelJS.Worksheet, wb: ExcelJS.Workbook, m: DocModel, width:
     ws.getCell(r, labelSpan + 1).alignment = { wrapText: true, vertical: 'top' };
     r++;
   }
+  for (const line of m.intro ?? []) {
+    r++;
+    ws.mergeCells(r, 1, r, width);
+    ws.getCell(r, 1).value = line;
+    ws.getCell(r, 1).font = { name: 'Arial', size: 10, italic: true };
+    ws.getCell(r, 1).alignment = { wrapText: true, vertical: 'top' };
+  }
   return r + 1;
 }
 
@@ -157,6 +164,13 @@ export async function renderXlsx(m: DocModel): Promise<Buffer> {
           r++;
         }
       }
+      if (m.closing?.length) r++;
+      for (const line of m.closing ?? []) {
+        r++;
+        ws.mergeCells(r, 1, r, width);
+        ws.getCell(r, 1).value = line;
+        ws.getCell(r, 1).font = { name: 'Arial', size: 10, italic: true };
+      }
       if (m.signatures.length) {
         r += 2;
         const span = Math.floor(width / m.signatures.length);
@@ -167,6 +181,16 @@ export async function renderXlsx(m: DocModel): Promise<Buffer> {
           ws.getCell(r, c1).value = s.title;
           ws.getCell(r, c1).font = { name: 'Arial', size: 10, bold: true };
           ws.getCell(r, c1).alignment = { horizontal: 'center' };
+          ws.mergeCells(r + 1, c1, r + 1, c2);
+          ws.getCell(r + 1, c1).value = s.subtitle ?? '(Ký, ghi rõ họ tên)';
+          ws.getCell(r + 1, c1).font = { name: 'Arial', size: 9, italic: !s.subtitle, bold: !!s.subtitle };
+          ws.getCell(r + 1, c1).alignment = { horizontal: 'center' };
+          if (s.subtitle) {
+            ws.mergeCells(r + 2, c1, r + 2, c2);
+            ws.getCell(r + 2, c1).value = '(Ký, ghi rõ họ tên)';
+            ws.getCell(r + 2, c1).font = { name: 'Arial', size: 9, italic: true };
+            ws.getCell(r + 2, c1).alignment = { horizontal: 'center' };
+          }
           if (s.name) {
             ws.mergeCells(r + 5, c1, r + 5, c2);
             ws.getCell(r + 5, c1).value = s.name;

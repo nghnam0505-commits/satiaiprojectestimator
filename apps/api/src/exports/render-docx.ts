@@ -65,6 +65,7 @@ export async function renderDocx(m: DocModel): Promise<Buffer> {
   children.push(para([run(m.title, { bold: true, size: 16, color: NAVY })], AlignmentType.CENTER, 40));
   if (m.subtitle) children.push(para([run(m.subtitle, { italics: true })], AlignmentType.CENTER, 160));
   for (const x of m.meta) children.push(para([run(`${x.label}: `, { bold: true }), run(x.value)], AlignmentType.LEFT, 20));
+  for (const line of m.intro ?? []) children.push(para([run(line, { italics: true })], AlignmentType.LEFT, 40));
   m.tables.forEach((t, ti) => {
     children.push(para([run(ti === 0 ? '' : t.title, { bold: true, size: 11, color: NAVY })], AlignmentType.LEFT, 80));
     children.push(table(t, contentW));
@@ -88,6 +89,8 @@ export async function renderDocx(m: DocModel): Promise<Buffer> {
     children.push(para([run(s.heading, { bold: true, size: 11, color: NAVY })], AlignmentType.LEFT, 40));
     for (const line of s.lines) children.push(para(runs(`• ${line}`), AlignmentType.LEFT, 20));
   }
+  if (m.closing?.length) children.push(para([run('')], AlignmentType.LEFT, 60));
+  for (const line of m.closing ?? []) children.push(para([run(line, { italics: true })], AlignmentType.LEFT, 20));
   if (m.signatures.length) {
     const w = Math.floor(contentW / m.signatures.length);
     const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
@@ -99,6 +102,7 @@ export async function renderDocx(m: DocModel): Promise<Buffer> {
           borders: { top: none, bottom: none, left: none, right: none },
           children: [
             para([run(s.title, { bold: true })], AlignmentType.CENTER, 0),
+            ...(s.subtitle ? [para([run(s.subtitle, { bold: true })], AlignmentType.CENTER, 0)] : []),
             para([run('(Ký, ghi rõ họ tên)', { italics: true, size: 9 })], AlignmentType.CENTER, 900),
             para([run(s.name ?? '', { bold: true })], AlignmentType.CENTER, 0),
           ],

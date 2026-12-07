@@ -58,12 +58,17 @@ export interface DocModel {
   company: CompanyHeader | null;
   logo: { data: Buffer; ext: 'png' | 'jpeg' } | null;
   meta: { label: string; value: string }[];
+  /** Đoạn mở đầu (sau thông tin chung, trước bảng) */
+  intro?: string[];
   tables: DocTable[];
   /** Bảng tổng cộng sau bảng đầu tiên */
   totals: DocTotal[];
   amountInWords?: string;
   sections: { heading: string; lines: string[] }[];
-  signatures: { title: string; name?: string | null }[];
+  /** Câu kết (trước phần ký) */
+  closing?: string[];
+  /** Ô ký: tiêu đề (IN HOA), dòng phụ (chức vụ), họ tên */
+  signatures: { title: string; subtitle?: string | null; name?: string | null }[];
   footer: string;
 }
 
@@ -120,11 +125,11 @@ export function vnDateTime(d: Date | string): string {
 
 /** Tất cả chuỗi văn bản của tài liệu – dùng cho kiểm thử “không lộ giá vốn”. */
 export function docText(m: DocModel): string {
-  const parts: string[] = [m.title, m.subtitle ?? '', ...m.meta.flatMap((x) => [x.label, x.value])];
+  const parts: string[] = [m.title, m.subtitle ?? '', ...m.meta.flatMap((x) => [x.label, x.value]), ...(m.intro ?? [])];
   for (const t of m.tables) {
     parts.push(t.title, ...t.columns.map((c) => c.header));
     for (const r of t.rows) parts.push('label' in r ? r.label : '', ...Object.values(r.values ?? {}).map((v) => v ?? ''));
   }
-  parts.push(...m.totals.flatMap((t) => [t.label, t.value]), m.amountInWords ?? '', ...m.sections.flatMap((s) => [s.heading, ...s.lines]));
+  parts.push(...m.totals.flatMap((t) => [t.label, t.value]), m.amountInWords ?? '', ...m.sections.flatMap((s) => [s.heading, ...s.lines]), ...(m.closing ?? []), ...m.signatures.flatMap((s) => [s.title, s.subtitle ?? '', s.name ?? '']));
   return parts.join('\n');
 }
