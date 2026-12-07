@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0] – 01/12/2026 – Sprint 4: Dự toán & Lợi nhuận
+- DB (migration `sprint4_estimate` + `sprint4_estimate_revision_versions`): `norms`, `tax_rates`, `estimates`, `project_costs`, `margin_rules`, `estimate_tax_rules`, `estimate_items` (giá bán/VAT ghi đè theo dòng), `estimate_revisions`, `estimate_approvals`; `boq_items.norm_id`. Trigger PostgreSQL: phiên bản và lịch sử duyệt dự toán chỉ ghi thêm. CHECK: thuế suất phù hợp loại thuế. Không seed thuế suất, định mức, tỷ lệ chi phí.
+- Engine: `computeEstimate` – chi phí trực tiếp ngoài BOQ, gián tiếp (số tiền hoặc % trên giá vốn BOQ / tổng trực tiếp), dự phòng (người dùng xác nhận, ghi lý do), phân bổ chi phí vào dòng theo tỷ trọng giá vốn (phần dư lớn nhất – tổng luôn khớp đến đồng), margin nhóm → bộ môn → dự án, đơn giá bán nhập tay, chiết khấu % + giảm giá, VAT theo nhóm thuế, lợi nhuận/margin thực tế, phân tích theo bộ môn/nhóm/loại dòng/NCC, cảnh báo.
+- API: `/tax-rates`, `/norms` (phiên bản, xác nhận, ngừng dùng), `/estimates`, `/projects/:id/estimate` (cấu hình, chi phí, margin, VAT, ghi đè dòng, bản khách hàng, phiên bản, duyệt nội bộ). BOQ dùng được định mức đã xác nhận. Dashboard: tổng giá trị dự toán, giá thành, lợi nhuận, margin bình quân, dự án vượt ngân sách (theo phiên bản dự toán đã lưu).
+- Giao diện: trang Dự toán nội bộ (6 tab), danh sách Dự toán, Phân tích lợi nhuận, Thư viện định mức, Thuế suất VAT trong Cài đặt, chọn định mức trong form BOQ, dashboard tài chính.
+- Kiểm thử: 99 unit, 85 integration, 12 Python, 38 bước UI.
+
 ## [0.3.0] – 29/11/2026 – Sprint 3: Bóc tách BOQ
 - DB: `disciplines`, `boq_sheets`, `boq_categories`, `boq_items`, `boq_item_sources`, `boq_approvals`, `boq_revisions` (migration `sprint3_boq`). Trigger PostgreSQL: phiên bản BOQ chỉ ghi thêm. Seed 6 bộ môn nền.
 - Engine: `evaluateQuantity` (6 công thức, hệ số phải xác nhận), `boqLineCost`, `summarizeBoq` (tổng nhóm/bộ môn/BOQ + đếm dòng thiếu dữ liệu).

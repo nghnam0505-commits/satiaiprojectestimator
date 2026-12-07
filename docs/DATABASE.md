@@ -76,6 +76,22 @@ PostgreSQL 16 · Prisma 6 · Cập nhật: 27/11/2026 (Sprint 1)
 | `boq_approvals` | Lịch sử duyệt / mở khóa (kèm lý do) | Chỉ ghi thêm |
 | `boq_revisions` | Phiên bản BOQ – snapshot JSON (nhóm, dòng, nguồn, tổng) | Unique (sheet, revision_no); **trigger append-only** cấm UPDATE/DELETE |
 
+## 2d. Bảng Sprint 4 (migration `sprint4_estimate`, `sprint4_estimate_revision_versions`)
+
+| Bảng | Mục đích | Ghi chú |
+|---|---|---|
+| `norms` | Thư viện định mức | Unique (code, version); `value Decimal(18,6)`, `unit`/`base_unit`, `scope`, `reference_source`, `confirmed_by/at`, `is_active`. Phiên bản mới → bản cũ `is_active = false` |
+| `tax_rates` | Thuế suất VAT do người dùng khai báo | `kind` STANDARD/ZERO/EXEMPT, `rate Decimal(7,6)` (NULL khi không chịu thuế); CHECK `tax_rates_kind_rate_check`; không seed |
+| `estimates` | Dự toán của dự án (1–1) | `target_margin`, `discount_rate`, `discount_amount Decimal(20,0)`, dự phòng (`contingency_mode/rate/amount/base/note`), `status` DRAFT/INTERNAL_APPROVED, `approved_revision_no`, `version` (khóa lạc quan), `current_revision_no` |
+| `project_costs` | Chi phí trực tiếp ngoài BOQ / gián tiếp | `kind`, `category`, `discipline_id` (chỉ trực tiếp), `mode` AMOUNT/RATE, `amount`, `rate`, `base` BOQ_DIRECT/DIRECT_TOTAL; xóa mềm |
+| `margin_rules` | Margin theo bộ môn / nhóm | Unique (estimate, scope, target) |
+| `estimate_tax_rules` | VAT theo loại dòng / bộ môn / nhóm | Unique (estimate, scope, target_key) |
+| `estimate_items` | Ghi đè theo dòng BOQ | `unit_sell_price Decimal(20,0)` (bắt buộc `note`), `tax_rate_id` |
+| `estimate_revisions` | Phiên bản dự toán – snapshot JSON + tổng (giá thành, giá bán, lợi nhuận, margin, VAT, tổng thanh toán) | Lưu `estimate_version`, `boq_version`, `boq_revision_no`; **trigger append-only** |
+| `estimate_approvals` | Duyệt / không duyệt nội bộ | **Trigger append-only** |
+
+`boq_items.norm_id` → `norms` (chỉ với công thức “Số điểm × Định mức”).
+
 ## 3. Thiết kế các nhóm bảng cho sprint sau
 
 Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).
@@ -112,7 +128,7 @@ Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migratio
 - `units`, `unit_conversions`
 - Import Excel: `import_batches` (file, sheet, header_row, column_mapping JSON, status), `import_rows` (raw JSON, parsed JSON, errors JSON, decision)
 
-### 3.5. Chi phí (Sprint 4)
+### 3.5. Chi phí (Sprint 4 – phần lớn đã triển khai ở §2d; còn `labor_rates`, `labor_items` ở S5)
 - `cost_categories` (DIRECT|INDIRECT + nhóm con), `project_costs` (project, category, amount, basis, note)
 - `labor_rates`, `labor_items`, `cost_allocations`
 - `contingency_settings` (project, mode: RATE|AMOUNT, rate, base: DIRECT|DIRECT_AND_INDIRECT, amount, basis_note)

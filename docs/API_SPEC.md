@@ -1,4 +1,4 @@
-# Đặc tả REST API (Sprint 1–3)
+# Đặc tả REST API (Sprint 1–4)
 
 Base URL: `http://localhost:4000/api` · JSON UTF-8 · Tiền và số thập phân trả về dạng **chuỗi** · Ngày `YYYY-MM-DD`
 
@@ -94,6 +94,27 @@ Vai trò cột: `ignore, line_no, material_code, description, origin, brand, mod
 | POST | `…/boq/approve` / `…/boq/unlock` | `{itemIds, note?}` / `{itemIds, reason*}`. Không duyệt dòng chưa có KL |
 | POST / GET | `…/boq/revisions` / `…/boq/revisions/:no` | Lưu phiên bản `{note?}` (409 nếu BOQ vừa thay đổi) / xem snapshot |
 | POST | `…/boq/from-import` | `{importBatchId, disciplineId, itemType}` – chỉ phiên đã xác nhận của cùng dự án; 409 nếu đã chuyển → `{created, withCost, categories}` |
+
+## Dự toán & lợi nhuận (Sprint 4)
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET/POST | `/tax-rates` | Danh mục thuế suất (`code, name, kind STANDARD/ZERO/EXEMPT, rate "0.08", isActive`) |
+| PUT | `/tax-rates/:id` | Sửa; 409 nếu đổi loại/tỷ lệ của thuế suất đã dùng |
+| GET/POST | `/norms?includeInactive=&confirmedOnly=` | Thư viện định mức |
+| POST | `/norms/:id/new-version` · `/norms/:id/confirm` `{confirmedBy}` · `/norms/:id/deactivate` | Phiên bản mới (không ghi đè), xác nhận, ngừng dùng |
+| GET | `/estimates` | Danh sách dự toán (số liệu hiện tại) |
+| GET/POST | `/projects/:id/estimate` | Xem (toàn bộ dòng, kết quả tính, cảnh báo, phiên bản) / tạo dự toán (400 nếu chưa có BOQ, 409 nếu đã có) |
+| GET | `/projects/:id/estimate/customer` | Bản khách hàng – không có giá vốn/lợi nhuận/margin |
+| PUT | `/projects/:id/estimate/settings` | `{expectedVersion, targetMargin, discountRate, discountAmount, contingencyMode, contingencyRate, contingencyAmount, contingencyBase, contingencyNote, note}`; 409 khi `expectedVersion` cũ |
+| POST/PUT/DELETE | `/projects/:id/estimate/costs[/:id]` | Chi phí trực tiếp ngoài BOQ / gián tiếp (xóa mềm) |
+| PUT | `/projects/:id/estimate/margin-rules` | `{scope DISCIPLINE/CATEGORY, targetId, margin \| null}` |
+| PUT | `/projects/:id/estimate/tax-rules` | `{scope ITEM_TYPE/DISCIPLINE/CATEGORY, targetKey, taxRateId \| null}` |
+| PUT | `/projects/:id/estimate/lines` | `{boqItemId, unitSellPrice?, taxRateId?, note?}` – giá nhập tay bắt buộc `note` |
+| POST/GET | `/projects/:id/estimate/revisions[/:no]` | Lưu / xem phiên bản (400 nếu còn dòng chưa có giá bán) |
+| POST | `/projects/:id/estimate/approvals` | `{revisionNo, action APPROVE/REJECT, note}` – chỉ phiên bản mới nhất, REJECT bắt buộc `note` |
+
+Tỷ lệ gửi dạng chuỗi thập phân 0–1 (`"0.2"` = 20%); tiền là chuỗi số nguyên đồng. Dashboard `/dashboard` bổ sung `finance.totalEstimateValue/totalCost/totalExpectedProfit/averageMargin/estimatesCount` và `alerts.overBudgetProjects/overBudgetList`.
 
 ## Document processor (nội bộ, cổng 8001)
 - `POST /excel/rows` (multipart: file, sheet, start_row, end_row?, columns?) – trả `{rows: [{row, cells: {A: {v, t: n|s|b|d|e, f, err?, noCache?}}}]}`

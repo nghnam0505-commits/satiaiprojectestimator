@@ -6,7 +6,7 @@ import { AlertTriangle, Info } from 'lucide-react';
 import { PROJECT_STATUS_LABELS } from '@sati/shared-types';
 import { api, qs } from '@/lib/api';
 import type { Dashboard } from '@/lib/types';
-import { formatDateTime, formatVnd } from '@/lib/format';
+import { formatDateTime, formatVnd, rateToPercent } from '@/lib/format';
 import { PageHeader } from '@/components/page-header';
 import { ProjectFilters, type ProjectFilter } from '@/components/project-filters';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -59,10 +59,10 @@ export default function DashboardPage() {
 
           <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
             <Stat label="Tổng ngân sách dự kiến" value={formatVnd(data.budget.totalBudgetVnd)} sub={`${data.budget.projectsWithBudget} dự án có nhập ngân sách`} />
-            <Stat label="Tổng giá trị dự toán" value="—" />
-            <Stat label="Tổng giá vốn" value="—" />
-            <Stat label="Lợi nhuận dự kiến" value="—" />
-            <Stat label="Biên lợi nhuận bình quân" value="—" />
+            <Stat label="Tổng giá trị dự toán" value={formatVnd(data.finance.totalEstimateValue)} sub="Giá bán sau chiết khấu, chưa VAT" />
+            <Stat label="Tổng giá thành" value={formatVnd(data.finance.totalCost)} sub="Trực tiếp + gián tiếp + dự phòng" />
+            <Stat label="Lợi nhuận dự kiến" value={formatVnd(data.finance.totalExpectedProfit)} />
+            <Stat label="Biên lợi nhuận bình quân" value={data.finance.averageMargin === null ? '—' : `${rateToPercent(data.finance.averageMargin)}%`} sub="Lợi nhuận / giá trị dự toán" />
           </div>
           <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
             <Info className="h-3.5 w-3.5" /> {data.finance.reason}
@@ -106,7 +106,15 @@ export default function DashboardPage() {
               <Card>
                 <CardHeader><CardTitle>Cảnh báo</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm text-slate-600">
-                  <div className="flex gap-2"><AlertTriangle className="h-4 w-4 text-slate-400" /> Dự án vượt ngân sách: chưa có dữ liệu</div>
+                  <div className="flex gap-2">
+                    <AlertTriangle className={`h-4 w-4 ${data.alerts.overBudgetProjects ? 'text-red-500' : 'text-slate-400'}`} />
+                    {data.alerts.overBudgetProjects === null ? 'Dự án vượt ngân sách: chưa có dữ liệu' : <span>Dự án vượt ngân sách: <b className="num">{data.alerts.overBudgetProjects}</b></span>}
+                  </div>
+                  {data.alerts.overBudgetList?.map((o) => (
+                    <Link key={o.id} href={`/projects/${o.id}/estimate`} className="block pl-6 text-xs text-red-700 hover:underline">
+                      {o.code} – {o.name}: {formatVnd(o.totalPayment)} / ngân sách {formatVnd(o.budgetVnd)} (R{o.revisionNo})
+                    </Link>
+                  ))}
                   <div className="flex gap-2">
                     <AlertTriangle className={`h-4 w-4 ${data.alerts.materialsWithoutPrice ? 'text-amber-500' : 'text-slate-400'}`} />
                     {data.alerts.materialsWithoutPrice === null ? 'Vật tư chưa có giá: chưa có dữ liệu' : (

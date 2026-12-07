@@ -85,7 +85,7 @@ export class BoqService {
         items: {
           where: { deletedAt: null },
           orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
-          include: { sources: { orderBy: { createdAt: 'asc' } }, material: { select: { id: true, code: true, name: true, unit: { select: { name: true } } } } },
+          include: { sources: { orderBy: { createdAt: 'asc' } }, material: { select: { id: true, code: true, name: true, unit: { select: { name: true } } } }, norm: { select: { id: true, code: true, version: true, name: true, unit: true, baseUnit: true } } },
         },
         revisions: { orderBy: { revisionNo: 'desc' }, select: { id: true, revisionNo: true, note: true, totalCost: true, itemCount: true, createdAt: true } },
       },
@@ -209,7 +209,7 @@ export class BoqService {
     let unitCost = before.unitCost?.toString() ?? null;
     if (input.quantity !== undefined) {
       quantity = input.quantity === '' ? null : calc(() => evaluateQuantity({ type: 'MANUAL', params: { quantity: input.quantity } }).quantity);
-      Object.assign(data, { quantity: dec(quantity), formulaType: 'MANUAL', formulaParams: quantity ? { quantity } : {}, factor: null, factorConfirmed: false, formulaText: null });
+      Object.assign(data, { quantity: dec(quantity), formulaType: 'MANUAL', formulaParams: quantity ? { quantity } : {}, factor: null, factorConfirmed: false, formulaText: null, normId: null });
     }
     if (input.unitCost !== undefined) {
       if (input.unitCost === '') {
@@ -358,7 +358,7 @@ export class BoqService {
       const snapshot = {
         sheet: { id: full.id, name: full.name, project: full.project },
         categories: full.categories.map((c) => ({ id: c.id, code: c.code, name: c.name, discipline: { code: c.discipline.code, name: c.discipline.name } })),
-        items: full.items.map(({ sources, material, ...i }) => ({ ...i, material, sources })),
+        items: full.items.map(({ sources, material, norm, ...i }) => ({ ...i, material, norm, sources })),
         summary: full.summary,
       };
       const rev = await tx.boqRevision.create({
@@ -467,6 +467,15 @@ export class BoqService {
 
   // ───────── Nội bộ ─────────
   private async buildItemData(tx: Tx, input: BoqItemInput) {
+    let normId: string | null = null;
+    if (input.normId) {
+      const norm = await tx.norm.findUnique({ where: { id: input.normId } });
+      if (!norm || !norm.isActive) throw new BadRequestException('Định mức không tồn tại hoặc đã ngừng dùng');
+      if (!norm.confirmedAt) throw new BadRequestException(`Định mức ${norm.code} v${norm.version} chưa được xác nhận – không dùng được trong BOQ`);
+      // Giá trị định mức lấy từ thư viện (không cho sửa tay khi đã chọn định mức)
+      input = { ...input, formulaParams: { ...input.formulaParams, normPerPoint: norm.value.toString() } };
+      normId = norm.id;
+    }
     const evaluated = input.formulaType === 'MANUAL' || input.formulaType === 'DRAWING'
       ? input.formulaParams.quantity
         ? calc(() => evaluateQuantity({ type: input.formulaType as QuantityFormulaType, params: input.formulaParams, factor: input.factor, factorConfirmed: input.factorConfirmed }))
@@ -508,7 +517,7 @@ export class BoqService {
       factor: usesFactor ? new Prisma.Decimal(input.factor!) : null, factorConfirmed: usesFactor ? input.factorConfirmed : false,
       // Nhập tay / theo bản vẽ không hệ số: không có phép tính → không lưu diễn giải (nguồn bản vẽ nằm ở bảng nguồn).
       formulaText: evaluated && (usesFactor || (input.formulaType !== 'MANUAL' && input.formulaType !== 'DRAWING')) ? evaluated.expression : null, unitCost: dec(unitCost), costSource: input.costSource, supplierQuoteId, costNote,
-      costAmount: dec(calc(() => boqLineCost(quantity, unitCost))), note: input.note ?? null,
+      costAmount: dec(calc(() => boqLineCost(quantity, unitCost))), note: input.note ?? null, normId,
     };
   }
 

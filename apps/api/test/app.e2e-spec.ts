@@ -215,7 +215,8 @@ describe('SATI API – Sprint 1 (integration, PostgreSQL thật)', () => {
       const r = await http().get('/api/dashboard').expect(200);
       expect(r.body.projects.total).toBeGreaterThanOrEqual(6);
       expect(r.body.finance.totalCost).toBeNull();
-      expect(r.body.finance.reason).toContain('Sprint');
+      expect(r.body.finance.reason).toContain('Chưa có dự án nào lưu phiên bản dự toán');
+      expect(r.body.alerts.overBudgetProjects).toBeNull();
       expect(r.body.budget.totalBudgetVnd).toBe('3000000000.5');
     });
     it('lọc theo khách hàng', async () => {
