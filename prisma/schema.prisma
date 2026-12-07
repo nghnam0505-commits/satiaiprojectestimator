@@ -186,6 +186,7 @@ model Project {
   settings      ProjectSetting[]
   statusHistory ProjectStatusHistory[]
   documents     ProjectDocument[]
+  boqSheets     BoqSheet[]
 
   @@index([status])
   @@index([customerId])
@@ -335,13 +336,13 @@ model AuditLog {
 // ───────────────────────────── Nhóm vật tư (Sprint 2) ─────────────────────────────
 
 model Unit {
-  id         String   @id @default(uuid()) @db.Uuid
+  id        String   @id @default(uuid()) @db.Uuid
   /// Mã chuẩn hóa (không dấu, chữ thường), ví dụ "cai", "m2"
-  code       String   @unique @db.VarChar(30)
-  name       String   @db.VarChar(50)
-  isActive   Boolean  @default(true) @map("is_active")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  code      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(50)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   materials       Material[]
   quotes          SupplierQuote[]
@@ -428,6 +429,7 @@ model Material {
   quotes       SupplierQuote[]
   priceHistory MaterialPriceHistory[]
   conversions  UnitConversion[]
+  boqItems     BoqItem[]
 
   @@index([normalizedName])
   @@index([categoryId])
@@ -611,25 +613,236 @@ model ImportBatch {
 }
 
 model ImportRow {
-  id                String             @id @default(uuid()) @db.Uuid
-  batchId           String             @map("batch_id") @db.Uuid
-  rowNumber         Int                @map("row_number")
+  id                String            @id @default(uuid()) @db.Uuid
+  batchId           String            @map("batch_id") @db.Uuid
+  rowNumber         Int               @map("row_number")
   /// Các dòng mô tả bổ sung đã gộp vào dòng này
-  mergedRows        Int[]              @map("merged_rows")
-  lineNo            String?            @map("line_no") @db.VarChar(30)
-  parentLineNo      String?            @map("parent_line_no") @db.VarChar(30)
-  isGroup           Boolean            @default(false) @map("is_group")
+  mergedRows        Int[]             @map("merged_rows")
+  lineNo            String?           @map("line_no") @db.VarChar(30)
+  parentLineNo      String?           @map("parent_line_no") @db.VarChar(30)
+  isGroup           Boolean           @default(false) @map("is_group")
   raw               Json
   parsed            Json
-  errors            Json               @default("[]")
-  warnings          Json               @default("[]")
-  matchedMaterialId String?            @map("matched_material_id") @db.Uuid
-  matchReason       String?            @map("match_reason") @db.VarChar(100)
-  decision          ImportRowDecision  @default(SKIP)
-  resultMaterialId  String?            @map("result_material_id") @db.Uuid
+  errors            Json              @default("[]")
+  warnings          Json              @default("[]")
+  matchedMaterialId String?           @map("matched_material_id") @db.Uuid
+  matchReason       String?           @map("match_reason") @db.VarChar(100)
+  decision          ImportRowDecision @default(SKIP)
+  resultMaterialId  String?           @map("result_material_id") @db.Uuid
 
   batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
 
   @@unique([batchId, rowNumber])
   @@map("import_rows")
+}
+
+// ───────────────────────────── Sprint 3: BOQ ─────────────────────────────
+
+/// Bộ môn – danh mục mở rộng được (Phần 2.1)
+model Discipline {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(150)
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  categories BoqCategory[]
+
+  @@map("disciplines")
+}
+
+enum BoqSheetStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+}
+
+/// Bảng BOQ của dự án (mỗi dự án một BOQ đang làm việc, lịch sử qua boq_revisions)
+model BoqSheet {
+  id                String         @id @default(uuid()) @db.Uuid
+  projectId         String         @map("project_id") @db.Uuid
+  name              String         @db.VarChar(255)
+  status            BoqSheetStatus @default(DRAFT)
+  currentRevisionNo Int            @default(0) @map("current_revision_no")
+  /// Khóa lạc quan: tăng mỗi lần dữ liệu BOQ thay đổi
+  version           Int            @default(1)
+  nextItemNo        Int            @default(1) @map("next_item_no")
+  note              String?
+  createdBy         String?        @map("created_by") @db.Uuid
+  updatedBy         String?        @map("updated_by") @db.Uuid
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project    Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  categories BoqCategory[]
+  items      BoqItem[]
+  revisions  BoqRevision[]
+
+  @@unique([projectId])
+  @@map("boq_sheets")
+}
+
+/// Nhóm hạng mục trong một bộ môn (Trần, Sàn, Cáp mạng...)
+model BoqCategory {
+  id           String    @id @default(uuid()) @db.Uuid
+  sheetId      String    @map("sheet_id") @db.Uuid
+  disciplineId String    @map("discipline_id") @db.Uuid
+  code         String    @db.VarChar(30)
+  name         String    @db.VarChar(255)
+  sortOrder    Int       @default(0) @map("sort_order")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  sheet      BoqSheet   @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  discipline Discipline @relation(fields: [disciplineId], references: [id], onDelete: Restrict)
+  items      BoqItem[]
+
+  @@index([sheetId])
+  @@map("boq_categories")
+}
+
+enum BoqItemType {
+  MATERIAL
+  EQUIPMENT
+  LABOR
+  CONSUMABLE
+  SERVICE
+  WORK_PACKAGE
+}
+
+enum BoqFormulaType {
+  MANUAL
+  L_W
+  L_W_H
+  QTY_X_POSITIONS
+  POINTS_X_NORM
+  DRAWING
+}
+
+enum BoqCostSource {
+  NONE
+  LIBRARY_QUOTE
+  MANUAL
+}
+
+enum BoqItemStatus {
+  DRAFT
+  APPROVED
+}
+
+enum BoqSourceType {
+  MANUAL
+  EXCEL_IMPORT
+  DRAWING
+  AI_SUGGESTION
+}
+
+/// Dòng BOQ (Phần 5.1). Thành tiền giá vốn được tính ở backend bằng Decimal.
+model BoqItem {
+  id              String         @id @default(uuid()) @db.Uuid
+  sheetId         String         @map("sheet_id") @db.Uuid
+  categoryId      String         @map("category_id") @db.Uuid
+  code            String         @db.VarChar(30)
+  itemType        BoqItemType    @default(MATERIAL) @map("item_type")
+  materialId      String?        @map("material_id") @db.Uuid
+  name            String         @db.VarChar(500)
+  description     String?
+  brand           String?        @db.VarChar(100)
+  model           String?        @db.VarChar(150)
+  origin          String?        @db.VarChar(100)
+  unitName        String?        @map("unit_name") @db.VarChar(50)
+  /// null = chưa xác định được khối lượng (không coi là 0)
+  quantity        Decimal?       @db.Decimal(18, 4)
+  formulaType     BoqFormulaType @default(MANUAL) @map("formula_type")
+  /// Thông số đầu vào công thức { length, width, ... }
+  formulaParams   Json           @default("{}") @map("formula_params")
+  factor          Decimal?       @db.Decimal(10, 4)
+  factorConfirmed Boolean        @default(false) @map("factor_confirmed")
+  formulaText     String?        @map("formula_text") @db.VarChar(500)
+  unitCost        Decimal?       @map("unit_cost") @db.Decimal(20, 4)
+  costAmount      Decimal?       @map("cost_amount") @db.Decimal(22, 0)
+  costSource      BoqCostSource  @default(NONE) @map("cost_source")
+  supplierQuoteId String?        @map("supplier_quote_id") @db.Uuid
+  costNote        String?        @map("cost_note") @db.VarChar(500)
+  sourceType      BoqSourceType  @default(MANUAL) @map("source_type")
+  note            String?
+  status          BoqItemStatus  @default(DRAFT)
+  approvedBy      String?        @map("approved_by") @db.Uuid
+  approvedAt      DateTime?      @map("approved_at") @db.Timestamptz(6)
+  sortOrder       Int            @default(0) @map("sort_order")
+  createdBy       String?        @map("created_by") @db.Uuid
+  updatedBy       String?        @map("updated_by") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?      @map("deleted_at") @db.Timestamptz(6)
+
+  sheet     BoqSheet        @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  category  BoqCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  material  Material?       @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  sources   BoqItemSource[]
+  approvals BoqApproval[]
+
+  @@unique([sheetId, code])
+  @@index([categoryId])
+  @@index([materialId])
+  @@map("boq_items")
+}
+
+/// Truy xuất nguồn gốc của dòng BOQ (Phần 4.5): file, phiên bản, sheet/trang, vị trí, phương pháp, độ tin cậy, xác minh
+model BoqItemSource {
+  id                 String        @id @default(uuid()) @db.Uuid
+  itemId             String        @map("item_id") @db.Uuid
+  sourceType         BoqSourceType @map("source_type")
+  documentId         String?       @map("document_id") @db.Uuid
+  documentVersionNo  Int?          @map("document_version_no")
+  fileName           String?       @map("file_name") @db.VarChar(255)
+  sheetOrPage        String?       @map("sheet_or_page") @db.VarChar(100)
+  layer              String?       @db.VarChar(100)
+  reference          String?       @db.VarChar(255)
+  importRowId        String?       @map("import_row_id") @db.Uuid
+  method             String        @db.VarChar(100)
+  confidence         Decimal?      @db.Decimal(5, 4)
+  verificationStatus String        @default("UNVERIFIED") @map("verification_status") @db.VarChar(20)
+  note               String?       @db.VarChar(1000)
+  createdBy          String?       @map("created_by") @db.Uuid
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  item BoqItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@map("boq_item_sources")
+}
+
+/// Nhật ký duyệt / mở khóa dòng BOQ
+model BoqApproval {
+  id        String   @id @default(uuid()) @db.Uuid
+  itemId    String   @map("item_id") @db.Uuid
+  action    String   @db.VarChar(20)
+  note      String?  @db.VarChar(1000)
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  item BoqItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@map("boq_approvals")
+}
+
+/// Phiên bản BOQ: ảnh chụp toàn bộ dòng + tổng tại thời điểm lưu. Chỉ ghi thêm.
+model BoqRevision {
+  id         String   @id @default(uuid()) @db.Uuid
+  sheetId    String   @map("sheet_id") @db.Uuid
+  revisionNo Int      @map("revision_no")
+  note       String?  @db.VarChar(1000)
+  snapshot   Json
+  totalCost  Decimal  @map("total_cost") @db.Decimal(22, 0)
+  itemCount  Int      @map("item_count")
+  createdBy  String?  @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sheet BoqSheet @relation(fields: [sheetId], references: [id], onDelete: Restrict)
+
+  @@unique([sheetId, revisionNo])
+  @@map("boq_revisions")
 }

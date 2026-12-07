@@ -72,5 +72,24 @@ Menu **Quản lý giá vốn**: giải thích 5 cơ sở giá vốn và danh sá
 6. Bấm **Xác nhận import…** → xem tóm tắt → **Xác nhận**. Trước bước này chưa có gì được ghi vào thư viện. Có thể **Hủy phiên import**.
 7. Lịch sử import nằm ở cuối trang dự án.
 
-## 9. Cài đặt hệ thống
+## 9. Bóc tách BOQ
+Mở dự án → **Bóc tách BOQ** → **Tạo bảng BOQ** (mỗi dự án một bảng, nhiều phiên bản). Menu **Bóc tách BOQ** liệt kê BOQ của mọi dự án.
+
+1. **+ Nhóm**: chọn bộ môn (Nội thất, Điện, Mạng/CNTT, M&E/ELV, Thiết bị, Khác) và đặt tên nhóm, vd. “Mạng LAN tầng 1”.
+2. **+ Dòng** (hoặc “+ Dòng” trên từng nhóm): chọn loại dòng, có thể tìm vật tư trong thư viện để lấy tên, ĐVT và giá vốn. Chọn **cách tính khối lượng**: nhập tay, Dài × Rộng, Dài × Rộng × Cao, Số lượng × Số vị trí, Số điểm × Định mức, Theo bản vẽ (phải ghi tham chiếu bản vẽ). Bỏ trống khối lượng nếu chưa xác định – hệ thống **không** coi là 0.
+3. **Hệ số hao hụt/dự phòng** (vd. 1,10) không bao giờ tự áp dụng: nhập hệ số và tick **xác nhận** mới được lưu. Ví dụ 100 × 35 × 1,1 = 3.850.
+4. **Giá vốn**: “Theo báo giá trong thư viện” (báo giá còn hiệu lực mới nhất, cùng ĐVT) hoặc “Nhập tay” (bắt buộc ghi nguồn). Giá thị trường, giá trúng thầu không được dùng làm giá vốn.
+5. **Sửa nhanh như Excel**: bấm vào ô Tên, ĐVT, Khối lượng, Đơn giá vốn, Ghi chú → gõ → **Enter** (lưu, xuống dòng), **Tab** (lưu, sang phải), **Esc** (hủy). Số nhập theo kiểu Việt Nam (1.234,5). Sửa đơn giá sẽ hỏi nguồn giá. Nút bút chì mở form đầy đủ (đổi công thức, nhóm, vật tư).
+6. **Dán từ Excel**: copy vùng trong Excel theo thứ tự cột *Tên | ĐVT | Khối lượng | Đơn giá vốn | Hãng | Model | Xuất xứ | Ghi chú* → dán → kiểm tra bảng xem trước → **Thêm N dòng**. **Sao chép** đưa các dòng đang chọn (hoặc đang hiển thị) ra clipboard để dán vào Excel.
+7. **Tạo từ import Excel**: chọn phiên import đã xác nhận (mục 8) → hệ thống tạo nhóm theo STT nhóm trong file, giữ nguồn file/sheet/số dòng, lấy giá vốn từ thư viện.
+8. **Tổng**: tổng từng nhóm, bộ môn, toàn BOQ tự cập nhật. Dòng thiếu khối lượng hoặc giá vốn hiển thị “Chưa có”, được đếm riêng và **không tính vào tổng**.
+9. **Lọc/sắp xếp**: theo bộ môn, trạng thái (chưa duyệt / đã duyệt / thiếu dữ liệu), từ khóa; sắp theo thứ tự nhập, tên, thành tiền. Bấm tên nhóm để thu gọn.
+10. **Duyệt & khóa**: chọn dòng → **Duyệt & khóa** (dòng chưa có khối lượng không duyệt được). Dòng đã duyệt có biểu tượng khóa, không sửa/xóa được; **Mở khóa** phải ghi lý do.
+11. **Xóa**: chọn dòng chưa duyệt → **Xóa** → xác nhận. Dòng bị ẩn nhưng vẫn còn trong lịch sử và các phiên bản.
+12. **Phiên bản**: **Phiên bản → Lưu phiên bản** tạo R1, R2… là bản chụp cố định (không sửa/xóa), bấm **Xem** để xem lại. Dấu • trên nút báo có thay đổi chưa lưu phiên bản.
+13. **Truy vết** (biểu tượng kính lúp): xem khối lượng tính thế nào, lấy từ bản vẽ/file Excel nào (sheet, dòng), giá vốn lấy từ đâu, lịch sử duyệt và thay đổi.
+
+BOQ là tài liệu **nội bộ** (có giá vốn) – báo giá khách hàng ở Sprint 5 sẽ không chứa giá vốn.
+
+## 10. Cài đặt hệ thống
 Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu.

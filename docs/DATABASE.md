@@ -64,6 +64,18 @@ PostgreSQL 16 · Prisma 6 · Cập nhật: 27/11/2026 (Sprint 1)
 | `import_batches` | Phiên import (file, sha256, sheet, mapping, tùy chọn, tổng hợp, trạng thái DRAFT/CONFIRMED/CANCELLED) | Gắn dự án + phiên bản tài liệu |
 | `import_rows` | Từng dòng đọc được: dữ liệu thô, đã phân tích, lỗi, cảnh báo, đối chiếu, quyết định, vật tư kết quả | Unique (batch, row) |
 
+## 2c. Bảng Sprint 3 (migration `sprint3_boq`)
+
+| Bảng | Mục đích | Ghi chú |
+|---|---|---|
+| `disciplines` | Bộ môn (INTERIOR, ELECTRICAL, NETWORK_IT, MEP_ELV, EQUIPMENT, OTHER + bộ môn người dùng thêm) | `code` duy nhất, seed 6 bộ môn nền |
+| `boq_sheets` | Bảng BOQ của dự án (1 dự án = 1 bảng) | `version` tăng mỗi lần sửa (khóa lạc quan khi lưu phiên bản), `current_revision_no`, `next_item_no` cấp mã `BOQ-NNNN` |
+| `boq_categories` | Nhóm (hạng mục) thuộc một bộ môn | Mã `BỘMÔN.NN`; xóa mềm, chặn xóa khi còn dòng |
+| `boq_items` | Dòng BOQ | `item_type` 6 loại; `quantity Decimal(18,4)` **NULL = chưa xác định** (không coi là 0); `formula_type` + `formula_params` JSON + `factor Decimal(10,4)` + `factor_confirmed` + `formula_text`; `unit_cost Decimal(20,4)`, `cost_amount Decimal(22,0)` (đồng); `cost_source` NONE/LIBRARY_QUOTE/MANUAL + `supplier_quote_id` + `cost_note`; `source_type` MANUAL/EXCEL_IMPORT/DRAWING/AI_SUGGESTION; `status` DRAFT/APPROVED; xóa mềm |
+| `boq_item_sources` | Truy vết nguồn khối lượng | Tài liệu + phiên bản, file, sheet/trang, layer, tham chiếu (vd. “Dòng 5 (+6)”), `import_row_id`, phương pháp, độ tin cậy, trạng thái kiểm tra |
+| `boq_approvals` | Lịch sử duyệt / mở khóa (kèm lý do) | Chỉ ghi thêm |
+| `boq_revisions` | Phiên bản BOQ – snapshot JSON (nhóm, dòng, nguồn, tổng) | Unique (sheet, revision_no); **trigger append-only** cấm UPDATE/DELETE |
+
 ## 3. Thiết kế các nhóm bảng cho sprint sau
 
 Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).
@@ -81,7 +93,9 @@ Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migratio
 - `design_revisions` (option_id, revision_no, content JSON, source: AI|USER, ai_task_id)
 - `design_items`, `technical_notes`, `design_approvals` (approver, decision, note, at)
 
-### 3.3. BOQ (Sprint 3)
+### 3.3. BOQ (Sprint 3 – đã triển khai, xem §2c; phần còn lại ở S4)
+- Còn lại: thư viện định mức `norms`, `norm_items` (S4); liên kết `extraction_sources` khi có bóc tách PDF/CAD (S6–S7).
+- Thiết kế ban đầu (tham khảo):
 - `boq_sheets` (project_id, name, status, current_revision)
 - `boq_categories` (sheet_id, parent_id, discipline_id, code, name, sort_order) – cây Bộ môn → Nhóm → Hạng mục
 - `boq_items`: boq_code, project_id, discipline_id, category_id, material_id, item_type (MATERIAL|EQUIPMENT|LABOR|CONSUMABLE|SERVICE|WORK_PACKAGE), name, spec, brand, model, origin, unit_id, quantity `Decimal(18,4)`, formula_id, unit_cost `Decimal(20,4)`, cost_amount `Decimal(20,4)`, data_source, note, approval_status, locked

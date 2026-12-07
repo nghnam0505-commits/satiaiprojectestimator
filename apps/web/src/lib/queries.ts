@@ -23,3 +23,6 @@ export function useCategories() {
 export function useSuppliers(search?: string) {
   return useQuery({ queryKey: ['suppliers', search ?? ''], queryFn: () => api<Supplier[]>(`/suppliers${search ? `?search=${encodeURIComponent(search)}` : ''}`) });
 }
+export function useDisciplines() {
+  return useQuery({ queryKey: ['disciplines'], queryFn: () => api<import('./types').Discipline[]>('/disciplines'), staleTime: 60_000 });
+}

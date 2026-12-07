@@ -1,4 +1,39 @@
-# Báo cáo kiểm thử – Sprint 0, 1 & 2
+# Báo cáo kiểm thử – Sprint 0, 1, 2 & 3
+
+## Sprint 3 – Bóc tách BOQ (29/11/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ**. UI: `node apps/web/e2e/smoke.mjs` trên bản build production (API + web + document-processor + PostgreSQL 16) → **30/30 bước**, không lỗi console.
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck (5 workspace) + Ruff | Đạt, 0 lỗi |
+| Unit – calculation-engine (8 test BOQ mới: công thức, hệ số phải xác nhận, thành tiền, tổng nhóm) | **34/34** |
+| Unit – shared-types (4 test BOQ mới) | **18/18** |
+| Unit – api | **17/17** |
+| Unit – web (4 test mới: đọc dữ liệu dán từ Excel, số kiểu Việt Nam, sao chép TSV) | **10/10** |
+| Integration – API + PostgreSQL thật | **69/69** (20 test mới Sprint 3 trong `boq.e2e-spec.ts`) |
+| Document processor (Pytest) | **12/12** |
+| UI thao tác thực tế (Chrome headless) | **30/30 bước** (11 bước mới BOQ) |
+
+### Đối chiếu Phần 17.3 – BOQ
+| Tiêu chí | Test | Kết quả |
+|---|---|---|
+| Thêm dòng | e2e “L×W×hệ số…”, “lấy giá vốn từ thư viện…”, “dán nhiều dòng”; UI thêm dòng bằng form, dán từ Excel | Đạt |
+| Sửa dòng | e2e “sửa ô khối lượng… chống ghi đè”, “sửa ô giá vốn cần nguồn”; UI sửa nhanh ô KL và đơn giá (Enter) | Đạt |
+| Xóa dòng theo quyền | e2e “xóa mềm, không xóa nhóm còn dòng”, “duyệt → khóa sửa và xóa”, “mở khóa phải có lý do”; UI xóa có hộp xác nhận, ô đã khóa không mở sửa | Đạt (quyền theo vai trò chờ đăng nhập – S8) |
+| Tính khối lượng | 100 × 35 × 1,10 = 3.850 (hệ số phải xác nhận, không gửi hệ số → không áp); 35 × 100 = 3.500; 48 × 0,0417 = 2,0016; tham số thiếu/âm bị từ chối; KL trống ≠ 0 | Đạt |
+| Tính đơn giá, thành tiền | 3.850 × 450.000 = 1.732.500.000; 2,0016 × 5.000.000 = 10.008.000; giá thư viện = báo giá hiệu lực mới nhất (không lấy giá thị trường); khác ĐVT → từ chối | Đạt |
+| Tổng nhóm | Tổng nhóm, bộ môn, toàn BOQ; đếm dòng thiếu dữ liệu và không tính vào tổng (1.773.208.000, 3 dòng thiếu) | Đạt |
+| Lưu version | R1 (1.773.108.000, 6 dòng) → sửa → R2 (1.778.100.000); R1 vẫn giữ KL cũ; UPDATE/DELETE phiên bản bị trigger DB chặn; UI lưu và xem lại R1 | Đạt |
+| Truy vết nguồn bản vẽ | KL “theo bản vẽ” bắt buộc tham chiếu → lưu nguồn DRAWING; dòng từ import lưu file, sheet, “Dòng 5 (+6)”, phiên bản tài liệu; UI mở truy vết dòng import | Đạt |
+
+Bổ sung: chuyển import → BOQ chỉ nhận phiên đã xác nhận, không nhận phiên của dự án khác (404), không chuyển lần hai (409), dòng #REF! không vào BOQ, giá vốn nhập 1.350.000 (gồm VAT 8%) → 1.250.000; không duyệt dòng chưa có KL; “Cập nhật giá thư viện” bỏ qua dòng đã duyệt.
+
+Thứ tự chạy e2e được cố định (`test/sequencer.js`: app → materials → boq) vì các file dùng chung một DB kiểm thử.
+
+Chưa kiểm thử ở Sprint 3: build lại image Docker với code Sprint 2–3; nhiều người sửa cùng lúc trên 2 trình duyệt (đã kiểm thử khóa chống ghi đè ở mức API).
+
+---
 
 ## Sprint 2 (29/11/2026)
 
