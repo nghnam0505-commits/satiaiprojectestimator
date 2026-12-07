@@ -1,4 +1,4 @@
-# Đặc tả REST API (Sprint 1–4)
+# Đặc tả REST API (Sprint 1–5)
 
 Base URL: `http://localhost:4000/api` · JSON UTF-8 · Tiền và số thập phân trả về dạng **chuỗi** · Ngày `YYYY-MM-DD`
 
@@ -115,6 +115,25 @@ Vai trò cột: `ignore, line_no, material_code, description, origin, brand, mod
 | POST | `/projects/:id/estimate/approvals` | `{revisionNo, action APPROVE/REJECT, note}` – chỉ phiên bản mới nhất, REJECT bắt buộc `note` |
 
 Tỷ lệ gửi dạng chuỗi thập phân 0–1 (`"0.2"` = 20%); tiền là chuỗi số nguyên đồng. Dashboard `/dashboard` bổ sung `finance.totalEstimateValue/totalCost/totalExpectedProfit/averageMargin/estimatesCount` và `alerts.overBudgetProjects/overBudgetList`.
+
+## Xuất file, thông tin công ty, báo giá (Sprint 5)
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET / PUT | `/settings/company` | `{company, logo}` / lưu `{name, shortName, address, taxCode, phone, email, website, bankAccount, bankName, representative, representativeTitle}` |
+| POST / GET / DELETE | `/settings/company/logo` | Tải logo (multipart `file`, PNG/JPEG ≤ 2 MB) / xem / gỡ |
+| POST | `/projects/:id/boq/export` | `{format: XLSX\|DOCX\|PDF}` → bản ghi xuất file |
+| POST | `/projects/:id/estimate/export` | `{format, revisionNo?}` – dự toán nội bộ theo phiên bản đã lưu (mặc định bản mới nhất; 400 nếu chưa lưu) |
+| GET / POST | `/quotations[?projectId=]` | Danh sách / lập báo giá `{projectId, estimateRevisionNo, title?}` – 400 nếu phiên bản chưa được duyệt nội bộ |
+| GET / PUT | `/quotations/:id` | Xem / sửa (chỉ khi Nháp) `{expectedVersion, title, recipientName, recipientAddress, attentionTo, quoteDate YYYY-MM-DD, validityDays, paymentTerms, deliveryTerms, warrantyTerms, otherTerms, note}`; 409 khi `expectedVersion` cũ |
+| POST | `/quotations/:id/sync` | `{expectedVersion, estimateRevisionNo}` – cập nhật dòng + tổng từ phiên bản đã duyệt khác |
+| POST | `/quotations/:id/issue` · `/revise` · `/cancel` | Phát hành `{expectedVersion, note?}` (tạo L*n* bất biến) / mở bản sửa đổi / hủy `{reason}` |
+| GET | `/quotations/:id/revisions/:no` | Snapshot bản phát hành |
+| POST | `/quotations/:id/export` | `{format, revisionNo?}` – có `revisionNo` = bản đã phát hành; không có = bản nháp (đóng dấu BẢN NHÁP) |
+| GET | `/exports?projectId=&docType=` | Nhật ký xuất file (`docType` BOQ / INTERNAL_ESTIMATE / QUOTATION) |
+| GET | `/exports/:id/download` | Tải file; header `X-Content-SHA256` |
+
+Bản ghi xuất file: `{id, docType, format, refRevisionNo, isDraft, isConfidential, fileName, sizeBytes, sha256, totals, createdAt, downloadPath}`.
 
 ## Document processor (nội bộ, cổng 8001)
 - `POST /excel/rows` (multipart: file, sheet, start_row, end_row?, columns?) – trả `{rows: [{row, cells: {A: {v, t: n|s|b|d|e, f, err?, noCache?}}}]}`

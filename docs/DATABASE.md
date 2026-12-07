@@ -92,6 +92,17 @@ PostgreSQL 16 · Prisma 6 · Cập nhật: 27/11/2026 (Sprint 1)
 
 `boq_items.norm_id` → `norms` (chỉ với công thức “Số điểm × Định mức”).
 
+## 2e. Bảng Sprint 5 (migration `sprint5_quotation_export`)
+
+| Bảng | Mục đích | Ghi chú |
+|---|---|---|
+| `quotation_headers` | Báo giá khách hàng | `code` BG-YYYY-NNNN (unique), `estimate_revision_id/no` (phiên bản dự toán đã duyệt), người nhận, ngày, hiệu lực, điều khoản, `status` DRAFT/ISSUED/CANCELLED, `current_revision_no`, `version` (khóa lạc quan), tổng `subtotal/discount/after_discount/vat_total/total_payment Decimal(22,0)`, `vat_by_rate` JSON |
+| `quotation_items` | Dòng báo giá | Chỉ thông tin bán: tên, mô tả, hãng, model, xuất xứ, ĐVT, `quantity Decimal(18,4)`, `unit_price Decimal(20,0)`, `amount Decimal(22,0)`, thuế – **không có cột giá vốn**; CHECK không âm |
+| `quotation_revisions` | Bản phát hành L1, L2… | Snapshot JSON (báo giá + thông tin công ty lúc phát hành), unique (quotation, revision_no); **trigger append-only** |
+| `export_logs` | Nhật ký xuất file | `doc_type` BOQ/INTERNAL_ESTIMATE/QUOTATION, `format`, `ref_id`, `ref_revision_no`, `is_draft`, `is_confidential`, `file_name`, `storage_path`, `size_bytes`, `sha256`, `totals` JSON, `created_by`; **trigger append-only** |
+
+Thông tin doanh nghiệp lưu ở `system_settings` khóa `company` và `company_logo` (đường dẫn, mime, SHA-256). File xuất lưu tại `storage/exports/<projectId>/`, logo tại `storage/settings/` (không ghi đè).
+
 ## 3. Thiết kế các nhóm bảng cho sprint sau
 
 Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).
@@ -128,7 +139,7 @@ Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migratio
 - `units`, `unit_conversions`
 - Import Excel: `import_batches` (file, sheet, header_row, column_mapping JSON, status), `import_rows` (raw JSON, parsed JSON, errors JSON, decision)
 
-### 3.5. Chi phí (Sprint 4 – phần lớn đã triển khai ở §2d; còn `labor_rates`, `labor_items` ở S5)
+### 3.5. Chi phí (Sprint 4 – phần lớn đã triển khai ở §2d; còn `labor_rates`, `labor_items` ở S6)
 - `cost_categories` (DIRECT|INDIRECT + nhóm con), `project_costs` (project, category, amount, basis, note)
 - `labor_rates`, `labor_items`, `cost_allocations`
 - `contingency_settings` (project, mode: RATE|AMOUNT, rate, base: DIRECT|DIRECT_AND_INDIRECT, amount, basis_note)

@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ErrorBox, Loading } from '@/components/ui/states';
 import { TaxRatesCard } from '@/components/tax-rates-card';
+import { CompanyCard } from '@/components/company-card';
 
 interface Health { status: string; time: string; checks: Record<string, { ok: boolean; detail?: string }> }
 const LABEL: Record<string, string> = { database: 'Cơ sở dữ liệu PostgreSQL', storage: 'Thư mục lưu trữ file', documentProcessor: 'Dịch vụ xử lý tài liệu (Python)' };
@@ -14,7 +15,7 @@ export default function SettingsPage() {
   const { data, isLoading, error, refetch, isFetching } = useQuery({ queryKey: ['health'], queryFn: () => api<Health>('/health') });
   return (
     <div className="max-w-3xl space-y-5">
-      <PageHeader title="Cài đặt hệ thống" description="Tình trạng các thành phần. Cấu hình công ty, sao lưu/phục hồi sẽ bổ sung ở Sprint 5 và 8." />
+      <PageHeader title="Cài đặt hệ thống" description="Tình trạng hệ thống, thông tin doanh nghiệp in trên file xuất, thuế suất VAT. Sao lưu/phục hồi sẽ bổ sung ở Sprint 8." />
       <Card>
         <CardHeader><CardTitle>Kiểm tra hệ thống</CardTitle><button className="text-xs text-accent hover:underline" onClick={() => refetch()}>{isFetching ? 'Đang kiểm tra...' : 'Kiểm tra lại'}</button></CardHeader>
         <CardContent className="space-y-3 text-sm">
@@ -29,6 +30,7 @@ export default function SettingsPage() {
           <p className="pt-2 text-xs text-slate-400">API: {API_URL}</p>
         </CardContent>
       </Card>
+      <CompanyCard />
       <TaxRatesCard />
     </div>
   );

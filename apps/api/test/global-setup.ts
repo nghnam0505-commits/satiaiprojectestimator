@@ -20,8 +20,8 @@ export default async function globalSetup() {
     {
       cwd: repoRoot, env, stdio: ['pipe', 'pipe', 'pipe'],
       input:
-        'TRUNCATE estimate_approvals, estimate_revisions, estimate_items, estimate_tax_rules, margin_rules, project_costs, estimates, tax_rates, norms, boq_approvals, boq_item_sources, boq_items, boq_categories, boq_revisions, boq_sheets, disciplines, import_rows, import_batches, material_price_history, supplier_quotes, material_suppliers, unit_conversions, ' +
-        'materials, material_brands, suppliers, units, material_categories, audit_logs, document_versions, project_documents, project_status_history, project_settings, project_members, projects, contacts, customers, code_sequences RESTART IDENTITY CASCADE;',
+        'TRUNCATE export_logs, quotation_revisions, quotation_items, quotation_headers, estimate_approvals, estimate_revisions, estimate_items, estimate_tax_rules, margin_rules, project_costs, estimates, tax_rates, norms, boq_approvals, boq_item_sources, boq_items, boq_categories, boq_revisions, boq_sheets, disciplines, import_rows, import_batches, material_price_history, supplier_quotes, material_suppliers, unit_conversions, ' +
+        'materials, material_brands, suppliers, units, material_categories, audit_logs, document_versions, project_documents, project_status_history, project_settings, project_members, projects, contacts, customers, code_sequences RESTART IDENTITY CASCADE; DELETE FROM system_settings WHERE key LIKE \'company%\';',
     },
   );
   execSync('npx tsx prisma/seed/seed.ts', { cwd: repoRoot, env, stdio: 'pipe' });

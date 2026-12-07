@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0] – 07/12/2026 – Sprint 5: Xuất file & Báo giá khách hàng
+- DB (migration `sprint5_quotation_export`): `quotation_headers`, `quotation_items` (không có cột giá vốn), `quotation_revisions`, `export_logs`. Trigger PostgreSQL: bản phát hành báo giá và nhật ký xuất file chỉ ghi thêm. Thông tin doanh nghiệp + logo trong `system_settings`.
+- Engine: `vndInWords` – đọc số tiền VND bằng chữ tiếng Việt (linh, mốt, lăm, không trăm, tỷ lặp).
+- API: bộ xuất XLSX (exceljs) / DOCX (docx) / PDF (pdfkit + font DejaVu nhúng) từ một mô hình tài liệu chung; `/settings/company` (+ logo), xuất BOQ, xuất dự toán nội bộ theo phiên bản, `/quotations` (lập từ phiên bản đã duyệt, sửa, cập nhật giá, phát hành L1/L2…, sửa đổi, hủy, xuất), `/exports` (nhật ký, tải lại, SHA-256).
+- Giao diện: thẻ Thông tin doanh nghiệp + logo trong Cài đặt; nút xuất trên trang BOQ và tab Phiên bản & duyệt; trang Báo giá (danh sách, chi tiết, phát hành, các bản đã phát hành); trang Báo cáo (file nội bộ / gửi khách tách riêng).
+- Sửa lỗi: ngày báo giá không có thật trả 400 thay vì 500.
+- Kiểm thử: 130 unit, 98 integration, 12 Python, 47 bước UI.
+
 ## [0.4.0] – 01/12/2026 – Sprint 4: Dự toán & Lợi nhuận
 - DB (migration `sprint4_estimate` + `sprint4_estimate_revision_versions`): `norms`, `tax_rates`, `estimates`, `project_costs`, `margin_rules`, `estimate_tax_rules`, `estimate_items` (giá bán/VAT ghi đè theo dòng), `estimate_revisions`, `estimate_approvals`; `boq_items.norm_id`. Trigger PostgreSQL: phiên bản và lịch sử duyệt dự toán chỉ ghi thêm. CHECK: thuế suất phù hợp loại thuế. Không seed thuế suất, định mức, tỷ lệ chi phí.
 - Engine: `computeEstimate` – chi phí trực tiếp ngoài BOQ, gián tiếp (số tiền hoặc % trên giá vốn BOQ / tổng trực tiếp), dự phòng (người dùng xác nhận, ghi lý do), phân bổ chi phí vào dòng theo tỷ trọng giá vốn (phần dư lớn nhất – tổng luôn khớp đến đồng), margin nhóm → bộ môn → dự án, đơn giá bán nhập tay, chiết khấu % + giảm giá, VAT theo nhóm thuế, lợi nhuận/margin thực tế, phân tích theo bộ môn/nhóm/loại dòng/NCC, cảnh báo.

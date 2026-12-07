@@ -1,5 +1,5 @@
 /**
- * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 + Sprint 2 + Sprint 3.
+ * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 → Sprint 5.
  * Yêu cầu: API (4000), Web (3000) đang chạy, có Chrome/Chromium.
  * Chạy: CHROME_PATH=/usr/bin/google-chrome node e2e/smoke.mjs [thư-mục-ảnh]
  * Lưu ý: test TẠO dữ liệu thật trong database đang kết nối (tên có tiền tố "[KIỂM THỬ]").
@@ -10,6 +10,25 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
+const API = process.env.API_URL ?? 'http://localhost:4000/api';
+/** Gọi API trực tiếp – chỉ dùng để CHUẨN BỊ dữ liệu cho bước giao diện (dự án có dự toán đủ dữ liệu). */
+const call = async (method, path, body) => {
+  const r = await fetch(`${API}${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`${method} ${path} → ${r.status}: ${text}`);
+  return text ? JSON.parse(text) : null;
+};
+/** Bấm nút xuất và chờ trình duyệt tải file; trả về nội dung file. */
+const expectDownload = async (click, ext) => {
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), click()]);
+  const name = dl.suggestedFilename();
+  if (!name.endsWith(`.${ext}`)) throw new Error(`Tên file tải về không đúng định dạng: ${name}`);
+  const buf = readFileSync(await dl.path());
+  if (buf.length < 1000) throw new Error(`File ${name} quá nhỏ (${buf.length} byte)`);
+  const magic = ext === 'pdf' ? '%PDF' : 'PK';
+  if (buf.subarray(0, magic.length).toString('latin1') !== magic) throw new Error(`File ${name} không phải ${ext}`);
+  return { name, buf };
+};
 const shots = process.argv[2] ?? join(tmpdir(), 'sati-ui-shots');
 mkdirSync(shots, { recursive: true });
 const stamp = Date.now().toString().slice(-6);
@@ -444,15 +463,124 @@ try {
     await row.getByText('Đã xác nhận').waitFor();
   });
 
+  // ───────── Sprint 5: thông tin doanh nghiệp, xuất file, báo giá ─────────
+  let testLogo = false;
+  await step('Thông tin doanh nghiệp: lưu; logo PNG (tải lên, gỡ có xác nhận)', async () => {
+    await page.goto(`${BASE}/settings`);
+    const name = page.getByLabel('Tên công ty (bắt buộc)');
+    await name.waitFor();
+    if (!(await name.inputValue())) throw new Error('Chưa có tên công ty');
+    await page.getByRole('button', { name: 'Lưu thông tin' }).click(); // lưu lại đúng giá trị hiện có, không đổi dữ liệu thật
+    await page.getByText('Đã lưu thông tin doanh nghiệp').waitFor();
+    if (await page.getByText('Chưa có logo').isVisible()) {
+      testLogo = true;
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+      await page.getByLabel('Chọn logo').setInputFiles({ name: 'logo-kiem-thu.png', mimeType: 'image/png', buffer: png });
+      await page.getByAltText('Logo công ty').waitFor();
+    }
+    await page.screenshot({ path: join(shots, '05-cai-dat.png'), fullPage: true });
+  });
+
+  const qProject = `[KIỂM THỬ] Dự án báo giá ${stamp}`;
+  let qProjectId;
+  await step('Chuẩn bị (qua API): dự án có BOQ + dự toán đủ giá, VAT', async () => {
+    qProjectId = (await call('POST', '/projects', { name: qProject })).id;
+    await call('POST', `/projects/${qProjectId}/boq`, {});
+    const disc = (await call('GET', '/disciplines')).find((d) => d.code === 'NETWORK_IT');
+    const cat = await call('POST', `/projects/${qProjectId}/boq/categories`, { disciplineId: disc.id, name: 'Thiết bị mạng' });
+    await call('POST', `/projects/${qProjectId}/boq/items`, {
+      categoryId: cat.id, itemType: 'MATERIAL', name: 'Switch 24 cổng (kiểm thử)', unitName: 'Cái', formulaType: 'MANUAL', formulaParams: { quantity: '2' },
+      factorConfirmed: false, costSource: 'MANUAL', unitCost: '8000000', costNote: 'Giá kiểm thử',
+    });
+    const e = await call('POST', `/projects/${qProjectId}/estimate`);
+    await call('PUT', `/projects/${qProjectId}/estimate/settings`, { expectedVersion: e.version, targetMargin: '0.2', contingencyMode: 'NONE' });
+    const vat = (await call('GET', '/tax-rates')).find((t) => t.code === `V8-${stamp}`);
+    await call('PUT', `/projects/${qProjectId}/estimate/tax-rules`, { scope: 'ITEM_TYPE', targetKey: 'MATERIAL', taxRateId: vat.id });
+  });
+
+  await step('BOQ: xuất Excel nội bộ (tải file thật)', async () => {
+    await page.goto(`${BASE}/projects/${qProjectId}/boq`);
+    const box = page.getByTestId('export-boq');
+    await expectDownload(() => box.getByRole('button', { name: /Excel/ }).click(), 'xlsx');
+    await box.getByText(/Đã xuất: BOQ_/).waitFor();
+  });
+
+  await step('Dự toán: lưu R1, duyệt nội bộ, xuất dự toán nội bộ PDF', async () => {
+    await page.goto(`${BASE}/projects/${qProjectId}/estimate`);
+    await page.getByRole('tab', { name: 'Phiên bản & duyệt' }).click();
+    await page.getByRole('button', { name: 'Lưu phiên bản R1' }).click();
+    await page.getByRole('button', { name: 'Duyệt', exact: true }).click();
+    await page.getByText('Đã duyệt nội bộ', { exact: true }).waitFor();
+    const box = page.getByTestId('export-estimate');
+    const f = await expectDownload(() => box.getByRole('button', { name: /PDF/ }).click(), 'pdf');
+    if (!f.name.startsWith('DuToanNoiBo_')) throw new Error(f.name);
+    await page.screenshot({ path: join(shots, '14-du-toan-xuat-file.png'), fullPage: true });
+  });
+
+  await step('Báo giá: tạo từ R1 đã duyệt; giá sao chép nguyên, không có giá vốn', async () => {
+    await page.getByRole('button', { name: 'Tạo báo giá từ R1' }).click();
+    await page.getByRole('heading', { name: /^Báo giá BG-/ }).waitFor();
+    const totals = await page.getByTestId('quotation-totals').innerText();
+    // 2 × 8.000.000 = 16.000.000 giá vốn → giá bán 20.000.000 → VAT 8% 1.600.000 → 21.600.000
+    if (!totals.includes('21.600.000')) throw new Error(`Tổng thanh toán sai: ${totals}`);
+    const body = (await page.locator('main').innerText()).toLowerCase();
+    for (const bad of ['giá vốn', 'lợi nhuận', '16.000.000', 'margin']) if (body.includes(bad)) throw new Error(`Trang báo giá chứa “${bad}”`);
+  });
+
+  await step('Báo giá: nhập điều khoản, xuất bản nháp Word', async () => {
+    await page.getByLabel('Kính gửi').fill('Công ty khách hàng kiểm thử');
+    await page.getByLabel('Điều khoản thanh toán').fill('Tạm ứng 30%, thanh toán phần còn lại khi nghiệm thu (kiểm thử)');
+    await page.getByLabel('Hiệu lực').fill('30');
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await page.getByRole('button', { name: 'Lưu', exact: true }).and(page.locator(':disabled')).waitFor();
+    const f = await expectDownload(() => page.getByTestId('export-draft').getByRole('button', { name: /Word/ }).click(), 'docx');
+    if (!f.name.includes('_NHAP')) throw new Error(f.name);
+  });
+
+  await step('Báo giá: phát hành L1 (bất biến), xuất PDF gửi khách', async () => {
+    await page.getByRole('button', { name: 'Phát hành L1' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Ghi chú phát hành').fill('Gửi khách lần 1');
+    await dlg.getByRole('button', { name: 'Xác nhận phát hành' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    await page.getByText(/Đã phát hành bản L1/).waitFor();
+    if (await page.getByLabel('Kính gửi').isEditable()) throw new Error('Báo giá đã phát hành vẫn sửa được');
+    const f = await expectDownload(() => page.getByTestId('export-L1').getByRole('button', { name: /PDF/ }).click(), 'pdf');
+    if (!f.name.includes('_L1')) throw new Error(f.name);
+    await page.screenshot({ path: join(shots, '15-bao-gia.png'), fullPage: true });
+  });
+
+  await step('Báo cáo: lịch sử file tách nội bộ / gửi khách hàng', async () => {
+    await page.getByRole('link', { name: 'Báo cáo' }).click();
+    await page.getByRole('heading', { name: 'Báo cáo & file đã xuất' }).waitFor();
+    const internal = page.getByTestId('internal-exports');
+    const customer = page.getByTestId('customer-exports');
+    await internal.getByText(/^DuToanNoiBo_/).first().waitFor();
+    await internal.getByText(/^BOQ_/).first().waitFor();
+    await customer.getByText(/_L1_[0-9-]+\.pdf$/).first().waitFor();
+    if (await customer.getByText(/^(BOQ_|DuToanNoiBo_)/).count()) throw new Error('File nội bộ nằm trong danh sách gửi khách hàng');
+    await page.screenshot({ path: join(shots, '16-bao-cao.png'), fullPage: true });
+    await page.getByRole('link', { name: 'Báo giá' }).click();
+    await page.getByRole('row', { name: new RegExp(qProject.replace(/[[\]]/g, '\\$&')) }).getByText('Đã phát hành · L1').waitFor();
+  });
+
+  if (testLogo) {
+    await step('Gỡ logo kiểm thử (hộp thoại xác nhận)', async () => {
+      await page.goto(`${BASE}/settings`);
+      await page.getByRole('button', { name: 'Gỡ logo' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Gỡ logo' }).click();
+      await page.getByText('Chưa có logo').waitFor();
+    });
+  }
+
   await step('Module chưa triển khai hiển thị thông báo trung thực', async () => {
-    await page.goto(`${BASE}/modules/quotation`);
+    await page.goto(`${BASE}/modules/ai-config`);
     await page.getByText('Module này chưa được triển khai.').waitFor();
   });
 
   await step('Trang cài đặt hiển thị health check', async () => {
     await page.goto(`${BASE}/settings`);
     await page.getByText('Cơ sở dữ liệu PostgreSQL').waitFor();
-    await page.screenshot({ path: join(shots, '05-cai-dat.png'), fullPage: true });
   });
 
   await step('Không có lỗi console trên trình duyệt', async () => {

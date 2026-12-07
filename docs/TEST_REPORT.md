@@ -1,4 +1,41 @@
-# Báo cáo kiểm thử – Sprint 0 → 4
+# Báo cáo kiểm thử – Sprint 0 → 5
+
+## Sprint 5 – Xuất file & Báo giá khách hàng (07/12/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ**. UI: `node apps/web/e2e/smoke.mjs` trên bản build production → **47/47 bước**, không lỗi console.
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck (5 workspace) + Ruff | Đạt, 0 lỗi |
+| Unit – calculation-engine (15 test mới `words.test.ts`: số tiền bằng chữ) | **65/65** |
+| Unit – shared-types (7 test mới: thông tin công ty, báo giá, ngày có thật, hủy, định dạng xuất) | **29/29** |
+| Unit – api (9 test mới `exports.spec.ts`: dựng tài liệu + đọc lại file XLSX/DOCX/PDF) / web | **26/26** · **10/10** |
+| Integration – API + PostgreSQL thật | **98/98** (13 test mới trong `quotation.e2e-spec.ts`) |
+| Document processor (Pytest) | **12/12** |
+| UI thao tác thực tế (Chrome headless) | **47/47 bước** (9 bước mới: thông tin công ty + logo, xuất BOQ Excel, duyệt + xuất dự toán nội bộ PDF, tạo báo giá từ R1, điều khoản + xuất nháp Word, phát hành L1 + xuất PDF, trang Báo cáo tách nội bộ/khách hàng, gỡ logo có xác nhận). Mỗi file tải về được kiểm tra đuôi, chữ ký file (PK / %PDF) và dung lượng |
+
+### Đối chiếu 17.7 (xuất file)
+
+| Tiêu chí | Kết quả |
+|---|---|
+| Excel mở được | Đạt – đọc lại bằng exceljs trong test; LibreOffice chuyển sang PDF thành công |
+| Word mở được | Đạt – đọc lại `word/document.xml` (JSZip); LibreOffice chuyển sang PDF thành công |
+| PDF hiển thị đúng, không lỗi font tiếng Việt | Đạt – `pdftotext` đọc đúng “TỔNG THANH TOÁN”, “Kính gửi”, “Điều khoản thương mại”; `pdffonts` xác nhận DejaVuSans nhúng (Identity-H, Unicode) |
+| Báo giá khách hàng không có dữ liệu giá vốn | Đạt – cả 3 định dạng không chứa “giá vốn / giá thành / lợi nhuận / margin / chi phí gián tiếp” và không chứa các số 660.000.000, 500.000.000, 165.000.000; dòng báo giá trong DB không có cột giá vốn |
+| Tổng tiền khớp hệ thống | Đạt – 893.750.000 (ví dụ 17.4/17.5) trong file = phiên bản dự toán R2 = báo giá; nhóm cộng đúng; số tiền bằng chữ “Tám trăm chín mươi ba triệu bảy trăm năm mươi nghìn đồng” |
+| Không xuất file rỗng | Đạt – mọi file > 1 KB; định dạng sai (CSV) → 400; phiên bản không tồn tại → 404 |
+
+### Nghiệp vụ báo giá
+
+| Tiêu chí | Kết quả |
+|---|---|
+| Chỉ lập báo giá từ phiên bản dự toán đã duyệt (R1 bị từ chối → 400) | Đạt |
+| Phát hành cần tên khách hàng + thông tin công ty | Đạt |
+| Bản phát hành (L1) không sửa/xóa được (trigger) và giữ nguyên sau khi sửa đổi thành L2 | Đạt |
+| Chống ghi đè khi 2 nơi cùng sửa (409) | Đạt |
+| Ngày không có thật (2026-13-01, 2026-02-30) → 400 (trước đây trả 500 – đã sửa) | Đạt |
+| Nhật ký xuất file không sửa/xóa được (trigger), SHA-256 khớp file tải về | Đạt |
+| Logo: chỉ nhận PNG/JPEG theo nội dung file, ≤ 2 MB | Đạt |
 
 ## Sprint 4 – Dự toán & Lợi nhuận (01/12/2026)
 
