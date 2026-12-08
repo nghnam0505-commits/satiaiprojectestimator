@@ -1,5 +1,5 @@
 /**
- * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 → Sprint 6.
+ * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 → Sprint 7.
  * Yêu cầu: API (4000), Web (3000) đang chạy, có Chrome/Chromium.
  * Sprint 6 cần máy chủ AI GIẢ LẬP: node ../api/test/ai-stub-server.js 18766 (AI_STUB_URL, mặc định http://127.0.0.1:18766)
  * và API có APP_ENCRYPTION_KEY. Bước AI tự trả cấu hình Groq/định tuyến về trạng thái ban đầu sau khi chạy.
@@ -53,6 +53,12 @@ const expectDownload = async (click, ext) => {
   if (buf.subarray(0, magic.length).toString('latin1') !== magic) throw new Error(`File ${name} không phải ${ext}`);
   return { name, buf };
 };
+/** Chọn option của <select> theo một phần chữ hiển thị. */
+const selectByText = async (select, text) => {
+  const value = await select.locator('option', { hasText: text }).first().getAttribute('value');
+  if (value === null) throw new Error(`Không thấy lựa chọn “${text}”`);
+  await select.selectOption(value);
+};
 const shots = process.argv[2] ?? join(tmpdir(), 'sati-ui-shots');
 mkdirSync(shots, { recursive: true });
 const stamp = Date.now().toString().slice(-6);
@@ -73,7 +79,8 @@ const consoleErrors = [];
 // Ngoại lệ duy nhất: GET /projects/:id/boq (hoặc /estimate) trả 404 khi dự án CHƯA có BOQ/dự toán (trạng thái hợp lệ, trang hiển thị nút “Tạo …”).
 const expected404 = (url) => /\/api\/projects\/[0-9a-f-]+\/(boq|estimate)$/.test(url);
 // Ngoại lệ Sprint 6: gửi tài liệu MẬT lần đầu trả 409 (yêu cầu xác nhận) – giao diện hiện hộp thoại xác nhận.
-const expected409 = (url) => /\/api\/ai\/conversations\/[0-9a-f-]+\/messages$/.test(url);
+// Sprint 7: AI soạn nháp phương án với tài liệu mật cũng trả 409 lần đầu.
+const expected409 = (url) => /\/api\/ai\/conversations\/[0-9a-f-]+\/messages$/.test(url) || /\/api\/projects\/[0-9a-f-]+\/design-options\/ai-draft$/.test(url);
 const expectedErr = (url, status) => (status === undefined || status === 404 ? expected404(url) : false) || ((status === undefined || status === 409) && expected409(url));
 page.on('console', (m) => m.type() === 'error' && !expectedErr(m.location().url) && consoleErrors.push(m.text() + ' @ ' + m.location().url));
 page.on('response', (r) => r.status() >= 400 && !expectedErr(r.url(), r.status()) && consoleErrors.push(`HTTP ${r.status()} ${r.url()}`));
@@ -490,6 +497,40 @@ try {
     await row.getByText('Đã xác nhận').waitFor();
   });
 
+  // ───────── Sprint 7: đơn giá nhân công ─────────
+  await step('Đơn giá nhân công: tạo (bắt buộc nguồn), xác nhận, dùng trong BOQ', async () => {
+    await page.goto(`${BASE}/labor-rates`);
+    await page.getByRole('button', { name: '+ Thêm đơn giá' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Mã đơn giá').fill(`NC-${stamp}`);
+    await dlg.getByLabel('Tên đơn giá').fill('Thợ điện bậc 3.5/7 (kiểm thử)');
+    await dlg.getByLabel('Đơn giá nhân công').fill('450.000');
+    await dlg.getByLabel('Đơn vị tính').fill('công');
+    await dlg.getByLabel('Nguồn tham chiếu').fill('Báo giá đội thi công (kiểm thử)');
+    await dlg.getByRole('button', { name: 'Lưu' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    const row = page.getByRole('row', { name: new RegExp(`NC-${stamp}`) });
+    await row.getByText('Chưa xác nhận').waitFor();
+    await row.getByRole('button', { name: 'Xác nhận' }).click();
+    await page.getByRole('dialog').getByLabel('Người xác nhận').fill('Kỹ sư kiểm thử');
+    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận' }).click();
+    await row.getByText('Đã xác nhận').waitFor();
+    await page.goto(`${BASE}/boq`);
+    await page.getByRole('link', { name: new RegExp(projectName.replace(/[[\]]/g, '\\$&')) }).click();
+    await page.getByRole('button', { name: 'Dòng', exact: true }).click();
+    const d2 = page.getByRole('dialog');
+    await d2.getByLabel('Loại dòng').selectOption('LABOR');
+    await d2.getByLabel('Tên hạng mục').fill('Nhân công đi dây (kiểm thử)');
+    await d2.getByLabel('Khối lượng').fill('10');
+    await d2.getByLabel('Nguồn giá vốn').selectOption('LABOR_RATE');
+    await selectByText(d2.getByLabel('Đơn giá nhân công'), `NC-${stamp} v1`);
+    await d2.getByRole('button', { name: 'Lưu dòng' }).click();
+    await d2.waitFor({ state: 'detached' });
+    const r = page.getByRole('row', { name: /Nhân công đi dây \(kiểm thử\)/ });
+    await r.getByText('4.500.000 ₫').waitFor();
+    await r.getByText('Đơn giá NC').waitFor();
+  });
+
   // ───────── Sprint 5: thông tin doanh nghiệp, xuất file, báo giá ─────────
   let testLogo = false;
   await step('Thông tin doanh nghiệp: lưu; logo PNG (tải lên, gỡ có xác nhận)', async () => {
@@ -602,6 +643,7 @@ try {
 
   // ───────── Sprint 6: Tích hợp AI (máy chủ AI GIẢ LẬP – không phải AI thật) ─────────
   let aiRestore = null;
+  let aiProjectId;
   try {
     await step('Cấu hình AI: lưu API Key (mã hóa), bật Groq, kiểm tra kết nối', async () => {
       const stubOk = await fetch(`${AI_STUB}/health`).then((r) => r.ok).catch(() => false);
@@ -645,6 +687,7 @@ try {
 
     await step('Trợ lý AI: hỏi đáp, model chính lỗi 429 → tự chuyển dự phòng', async () => {
       const proj = await call('POST', '/projects', { name: `[KIỂM THỬ] Dự án AI ${stamp}`, scopeOfWork: 'Thi công mạng LAN 120 điểm, 2 tủ rack' });
+      aiProjectId = proj.id;
       await call('POST', `/projects/${proj.id}/boq`, {});
       const ds = await call('GET', '/disciplines');
       const net = ds.find((d) => d.code === 'NET') ?? ds[0];
@@ -702,6 +745,103 @@ try {
       await page.getByText('Tủ rack 42U').first().waitFor();
     });
 
+    // ───────── Sprint 7: phương án thiết kế (AI GIẢ LẬP), 11.1 / 11.5, OCR ─────────
+    await step('Phương án thiết kế: AI soạn nháp từ hồ sơ MẬT (xác nhận), không có giá', async () => {
+      const ds = await call('GET', '/disciplines');
+      await call('POST', `/projects/${aiProjectId}/boq/categories`, { disciplineId: ds.find((d) => d.code === 'NETWORK_IT').id, name: 'Mạng (phương án)' });
+      await page.goto(`${BASE}/projects/${aiProjectId}`);
+      await page.getByRole('main').getByRole('link', { name: 'Phương án thiết kế' }).click();
+      await page.getByRole('button', { name: 'AI soạn nháp' }).click();
+      const dlg = page.getByRole('dialog', { name: 'AI soạn nháp phương án thiết kế' });
+      await dlg.getByLabel('Bộ môn').selectOption({ label: 'Hạ tầng mạng và CNTT' });
+      await dlg.getByLabel('Tên phương án').fill('Mạng LAN 2 tầng');
+      await dlg.getByLabel('Yêu cầu cho AI').fill('Đề xuất phương án mạng theo hồ sơ');
+      await dlg.getByLabel('Gửi kèm Yeu cau khach hang').check();
+      await dlg.getByRole('button', { name: 'Gửi cho AI' }).click();
+      await page.getByRole('dialog', { name: 'Gửi tài liệu mật ra AI bên ngoài?' }).getByRole('button', { name: 'Tôi xác nhận gửi' }).click();
+      const detail = page.getByTestId('design-detail');
+      await detail.getByTestId('design-status').getByText('AI soạn nháp').waitFor();
+      await detail.getByText(/Hồ sơ nêu: YEU CAU: 120 diem mang Cat6/).waitFor();
+      await detail.getByTestId('design-items').getByText('Tủ rack 42U').waitFor();
+      if (await detail.getByText(/12\.?000/).count()) throw new Error('Phương án có giá');
+      await page.screenshot({ path: join(shots, '19-phuong-an-ai.png'), fullPage: true });
+    });
+
+    await step('Phương án: gửi duyệt; không duyệt phải ghi lý do; sửa → R2; duyệt ghi tên', async () => {
+      const detail = page.getByTestId('design-detail');
+      await detail.getByRole('button', { name: 'Gửi duyệt' }).click();
+      await detail.getByTestId('design-status').getByText('Chờ duyệt').waitFor();
+      await detail.getByRole('button', { name: 'Duyệt / Không duyệt' }).click();
+      let dlg = page.getByRole('dialog');
+      await dlg.getByLabel('Người duyệt').fill('Trưởng phòng kỹ thuật');
+      await dlg.getByRole('button', { name: 'Không duyệt' }).click();
+      await dlg.getByText(/Ghi lý do không duyệt/).waitFor();
+      await dlg.getByLabel('Ghi chú duyệt').fill('Thiếu khối lượng cáp');
+      await dlg.getByRole('button', { name: 'Không duyệt' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      await detail.getByTestId('design-status').getByText('Không duyệt').waitFor();
+      await detail.getByRole('button', { name: /Sửa \(tạo phiên bản mới\)/ }).click();
+      dlg = page.getByRole('dialog');
+      await dlg.getByLabel('Khối lượng 1', { exact: true }).fill('2400');
+      await dlg.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
+      await dlg.getByText(/chưa ghi cơ sở/).waitFor();
+      await dlg.getByLabel('Cơ sở khối lượng 1').fill('Bóc từ bản vẽ mặt bằng (kiểm thử)');
+      await dlg.getByLabel('Ghi chú phiên bản').fill('Bổ sung khối lượng cáp');
+      await dlg.getByRole('button', { name: 'Lưu phiên bản mới' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      await detail.getByTestId('design-status').getByText('Chờ duyệt').waitFor();
+      await detail.getByTestId('design-items').getByText('2.400').waitFor();
+      await detail.getByRole('button', { name: 'Duyệt / Không duyệt' }).click();
+      dlg = page.getByRole('dialog');
+      await dlg.getByLabel('Người duyệt').fill('Trưởng phòng kỹ thuật');
+      await dlg.getByRole('button', { name: 'Duyệt', exact: true }).click();
+      await dlg.waitFor({ state: 'detached' });
+      await detail.getByTestId('design-status').getByText('Đã duyệt').waitFor();
+      await detail.getByTestId('design-approvals').getByText(/Duyệt.*R2 · Trưởng phòng kỹ thuật/).waitFor();
+    });
+
+    await step('Phương án: chuyển sang BOQ (không giá); xuất thuyết minh 11.1 Word, kế hoạch thi công 11.5 PDF', async () => {
+      const detail = page.getByTestId('design-detail');
+      await detail.getByRole('button', { name: 'Chuyển sang BOQ' }).click();
+      const dlg = page.getByRole('dialog');
+      await selectByText(dlg.getByLabel('Nhóm BOQ'), 'Mạng (phương án)');
+      await dlg.getByRole('button', { name: 'Chuyển sang BOQ' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      await detail.getByTestId('design-approvals').getByText(/Chuyển sang BOQ/).waitFor();
+      if (await detail.getByRole('button', { name: 'Chuyển sang BOQ' }).count()) throw new Error('Vẫn chuyển BOQ lần 2 được');
+      const f = await expectDownload(() => detail.getByTestId('export-proposal').getByRole('button', { name: /Word/ }).click(), 'docx');
+      if (!f.name.startsWith('ThuyetMinhKyThuat_')) throw new Error(f.name);
+      const p = await expectDownload(() => page.getByTestId('export-plan').getByRole('button', { name: /PDF/ }).click(), 'pdf');
+      if (!p.name.startsWith('KeHoachThiCong_')) throw new Error(p.name);
+      await page.screenshot({ path: join(shots, '20-phuong-an-duyet.png'), fullPage: true });
+      await page.goto(`${BASE}/projects/${aiProjectId}/boq`);
+      const row = page.getByRole('row', { name: /Cáp mạng Cat6 UTP/ });
+      await row.getByText('2.400', { exact: true }).waitFor();
+    });
+
+    await step('OCR: AI soạn nháp dùng chữ nhận dạng từ ảnh scan (không cần model đọc ảnh)', async () => {
+      const png = readFileSync(new URL('../../api/test/fixtures/ocr-sample.png', import.meta.url));
+      const fd = new FormData();
+      fd.append('file', new Blob([png], { type: 'image/png' }), 'ban-ve-scan.png');
+      fd.append('isConfidential', 'false');
+      fd.append('category', 'DRAWING');
+      const up = await fetch(`${API}/projects/${aiProjectId}/documents`, { method: 'POST', body: fd });
+      if (!up.ok) throw new Error(`Tải ảnh lỗi ${up.status}`);
+      await page.goto(`${BASE}/projects/${aiProjectId}/design`);
+      await page.getByRole('button', { name: 'AI soạn nháp' }).click();
+      const dlg = page.getByRole('dialog', { name: 'AI soạn nháp phương án thiết kế' });
+      await dlg.getByLabel('Bộ môn').selectOption({ label: 'Hệ thống điện' });
+      await dlg.getByLabel('Tên phương án').fill('Cấp điện theo bản vẽ scan');
+      await dlg.getByLabel('Yêu cầu cho AI').fill('Theo bản vẽ scan');
+      await dlg.getByLabel('Gửi kèm ban-ve-scan').check();
+      await dlg.getByLabel('Cách gửi').selectOption('OCR');
+      await dlg.getByRole('button', { name: 'Gửi cho AI' }).click();
+      const detail = page.getByTestId('design-detail');
+      await detail.getByText(/ban-ve-scan\.png \(v1\) · OCR/).waitFor();
+      await detail.getByText(/OCR – có thể sai/).waitFor();
+      await detail.getByTestId('engineering-checks').getByText(/tiết diện dây/).waitFor();
+    });
+
     await step('Nhật ký sử dụng AI ghi cả lần lỗi và lần dự phòng', async () => {
       await page.goto(`${BASE}/ai-config`);
       await page.getByText('RATE_LIMIT').first().waitFor();
@@ -716,9 +856,14 @@ try {
     }
   }
 
-  await step('Module chưa triển khai hiển thị thông báo trung thực', async () => {
-    await page.goto(`${BASE}/modules/design`);
-    await page.getByText('Module này chưa được triển khai.').waitFor();
+  await step('Sidebar: mọi module đã triển khai, mở được Phương án thiết kế / Đơn giá nhân công', async () => {
+    await page.goto(`${BASE}/`);
+    const nav = page.getByRole('navigation');
+    if (await nav.getByText(/^S\d+$/).count()) throw new Error('Còn module đánh dấu chưa triển khai');
+    await nav.getByRole('link', { name: 'Phương án thiết kế' }).click();
+    await page.getByRole('heading', { name: 'Phương án thiết kế' }).waitFor();
+    await nav.getByRole('link', { name: 'Đơn giá nhân công' }).click();
+    await page.getByRole('heading', { name: 'Thư viện đơn giá nhân công' }).waitFor();
   });
 
   await step('Trang cài đặt hiển thị health check', async () => {

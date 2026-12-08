@@ -7,3 +7,4 @@ export * from './boq';
 export * from './estimate';
 export * from './quotation';
 export * from './ai';
+export * from './design';

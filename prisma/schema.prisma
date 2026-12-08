@@ -192,6 +192,7 @@ model Project {
   exportLogs      ExportLog[]
   aiConversations AiConversation[]
   aiSuggestions   AiSuggestion[]
+  designOptions   DesignOption[]
 
   @@index([status])
   @@index([customerId])
@@ -652,8 +653,9 @@ model Discipline {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  categories   BoqCategory[]
-  projectCosts ProjectCost[]
+  categories    BoqCategory[]
+  projectCosts  ProjectCost[]
+  designOptions DesignOption[]
 
   @@map("disciplines")
 }
@@ -730,6 +732,8 @@ enum BoqCostSource {
   NONE
   LIBRARY_QUOTE
   MANUAL
+  /// Đơn giá nhân công trong thư viện (Sprint 7)
+  LABOR_RATE
 }
 
 enum BoqItemStatus {
@@ -742,6 +746,8 @@ enum BoqSourceType {
   EXCEL_IMPORT
   DRAWING
   AI_SUGGESTION
+  /// Từ phương án thiết kế đã duyệt (Sprint 7)
+  DESIGN
 }
 
 /// Dòng BOQ (Phần 5.1). Thành tiền giá vốn được tính ở backend bằng Decimal.
@@ -772,6 +778,8 @@ model BoqItem {
   supplierQuoteId String?        @map("supplier_quote_id") @db.Uuid
   /// Định mức đã xác nhận dùng cho công thức "Số điểm × Định mức" (Sprint 4)
   normId          String?        @map("norm_id") @db.Uuid
+  /// Đơn giá nhân công đã xác nhận (Sprint 7) – khi costSource = LABOR_RATE
+  laborRateId     String?        @map("labor_rate_id") @db.Uuid
   costNote        String?        @map("cost_note") @db.VarChar(500)
   sourceType      BoqSourceType  @default(MANUAL) @map("source_type")
   note            String?
@@ -789,6 +797,7 @@ model BoqItem {
   category      BoqCategory            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   material      Material?              @relation(fields: [materialId], references: [id], onDelete: Restrict)
   norm          Norm?                  @relation(fields: [normId], references: [id], onDelete: Restrict)
+  laborRate     LaborRate?             @relation(fields: [laborRateId], references: [id], onDelete: Restrict)
   sources       BoqItemSource[]
   estimateLines EstimateLineOverride[]
   approvals     BoqApproval[]
@@ -1253,6 +1262,10 @@ enum ExportDocType {
   BOQ
   INTERNAL_ESTIMATE
   QUOTATION
+  /// Thuyết minh kỹ thuật (11.1) – Sprint 7
+  TECHNICAL_PROPOSAL
+  /// Kế hoạch thi công (11.5) – Sprint 7
+  CONSTRUCTION_PLAN
 }
 
 enum ExportFormat {
@@ -1470,4 +1483,112 @@ model AiSuggestion {
 
   @@index([projectId, status])
   @@map("ai_suggestions")
+}
+
+/// Thư viện đơn giá nhân công (Sprint 7). Mỗi thay đổi = phiên bản mới; đơn giá không bao giờ bị ghi đè (trigger).
+model LaborRate {
+  id              String    @id @default(uuid()) @db.Uuid
+  code            String    @db.VarChar(40)
+  version         Int       @default(1)
+  name            String    @db.VarChar(255)
+  /// Nghề / tổ đội (VD: Thợ điện, Thợ mạng, Thợ thạch cao)
+  trade           String?   @db.VarChar(150)
+  /// Đơn vị tính đơn giá (công, giờ, m, điểm, m²…)
+  unit            String    @db.VarChar(50)
+  /// Đơn giá vốn nhân công (VND / đơn vị) – người dùng nhập từ nguồn có kiểm chứng
+  rate            Decimal   @db.Decimal(20, 4)
+  /// Nguồn đơn giá (hợp đồng tổ đội, bảng lương nội bộ, báo giá thầu phụ…) – bắt buộc
+  referenceSource String    @map("reference_source")
+  effectiveFrom   DateTime? @map("effective_from") @db.Date
+  scope           String?
+  confirmedBy     String?   @map("confirmed_by") @db.VarChar(150)
+  confirmedAt     DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  isActive        Boolean   @default(true) @map("is_active")
+  note            String?
+  createdBy       String?   @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  boqItems BoqItem[]
+
+  @@unique([code, version])
+  @@map("labor_rates")
+}
+
+enum DesignStatus {
+  AI_DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+/// Phương án thiết kế theo bộ môn (Module 05). Nội dung nằm ở design_revisions (bất biến); chỉ phương án ĐÃ DUYỆT mới chuyển sang BOQ.
+model DesignOption {
+  id                    String       @id @default(uuid()) @db.Uuid
+  projectId             String       @map("project_id") @db.Uuid
+  disciplineId          String       @map("discipline_id") @db.Uuid
+  /// PA-NN theo dự án
+  code                  String       @db.VarChar(30)
+  title                 String       @db.VarChar(255)
+  status                DesignStatus @default(AI_DRAFT)
+  currentRevisionNo     Int          @default(1) @map("current_revision_no")
+  approvedRevisionNo    Int?         @map("approved_revision_no")
+  /// Phiên bản đã chuyển sang BOQ (mỗi phiên bản chỉ chuyển 1 lần)
+  transferredRevisionNo Int?         @map("transferred_revision_no")
+  version               Int          @default(1)
+  createdBy             String?      @map("created_by") @db.Uuid
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime?    @map("deleted_at") @db.Timestamptz(6)
+
+  project    Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  discipline Discipline       @relation(fields: [disciplineId], references: [id], onDelete: Restrict)
+  revisions  DesignRevision[]
+  approvals  DesignApproval[]
+
+  @@unique([projectId, code])
+  @@index([projectId, deletedAt])
+  @@map("design_options")
+}
+
+/// Nội dung từng phiên bản phương án – chỉ ghi thêm (trigger)
+model DesignRevision {
+  id           String          @id @default(uuid()) @db.Uuid
+  optionId     String          @map("option_id") @db.Uuid
+  revisionNo   Int             @map("revision_no")
+  content      Json
+  /// AI = AI soạn nháp; USER = người dùng nhập/sửa
+  source       String          @db.VarChar(10)
+  providerCode AiProviderCode? @map("provider_code")
+  modelId      String?         @map("model_id") @db.VarChar(150)
+  usageLogId   String?         @map("usage_log_id") @db.Uuid
+  /// Tài liệu đã gửi AI khi soạn nháp
+  attachments  Json            @default("[]")
+  note         String?         @db.VarChar(1000)
+  createdBy    String?         @map("created_by") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  option DesignOption @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  @@unique([optionId, revisionNo])
+  @@map("design_revisions")
+}
+
+/// Lịch sử gửi duyệt / duyệt / không duyệt – chỉ ghi thêm (trigger)
+model DesignApproval {
+  id           String   @id @default(uuid()) @db.Uuid
+  optionId     String   @map("option_id") @db.Uuid
+  revisionNo   Int      @map("revision_no")
+  /// SUBMIT | APPROVE | REJECT | TRANSFER_BOQ
+  action       String   @db.VarChar(20)
+  /// Tên người duyệt (người thật) – AI không được duyệt
+  approverName String?  @map("approver_name") @db.VarChar(150)
+  note         String?  @db.VarChar(2000)
+  userId       String?  @map("user_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  option DesignOption @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  @@index([optionId, createdAt])
+  @@map("design_approvals")
 }

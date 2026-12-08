@@ -14,6 +14,12 @@ export interface PdfTextResult {
   ocr: boolean;
 }
 
+/** Kết quả OCR (Tesseract) – độ tin cậy 0–100; chữ OCR có thể sai, người dùng phải kiểm tra */
+export interface OcrPage { page: number; text: string; chars: number; words: number; low_confidence_words: number; mean_confidence: number | null; lang: string }
+export interface OcrResult { page_count: number; pages: OcrPage[]; method: string; ocr: true; low_confidence_threshold: number }
+export const OCR_MAX_PAGES = 10;
+const OCR_IMAGE_EXT = ['png', 'jpg', 'jpeg'];
+
 const MIME_BY_EXT: Record<string, string> = {
   pdf: 'application/pdf',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -191,6 +197,22 @@ export class DocumentsService {
     return Buffer.from(await res.arrayBuffer());
   }
 
+  /** OCR trang PDF scan / ảnh JPG-PNG bằng Tesseract (chạy cục bộ trong document-processor, không gửi ra ngoài). */
+  async ocr(projectId: string, documentId: string, versionNo: number, pages?: number[]): Promise<{ version: { versionNo: number; originalFileName: string }; data: OcrResult }> {
+    const { version, absPath } = await this.getVersionFile(projectId, documentId, versionNo);
+    if (OCR_IMAGE_EXT.includes(version.extension)) {
+      const b = await this.postToProcessor('/image/ocr', absPath, version.originalFileName, {}, 'Không OCR được ảnh');
+      const { method, ocr, low_confidence_threshold, ...page } = b as unknown as OcrPage & { method: string; ocr: true; low_confidence_threshold: number };
+      return { version, data: { page_count: 1, pages: [{ ...page, page: 1 }], method, ocr, low_confidence_threshold } };
+    }
+    if (version.extension !== 'pdf') throw new BadRequestException('OCR chỉ áp dụng cho PDF hoặc ảnh JPG/PNG');
+    const wanted = pages?.length ? [...new Set(pages)].sort((a, b) => a - b) : undefined;
+    if (wanted && wanted.length > OCR_MAX_PAGES) throw new BadRequestException(`OCR tối đa ${OCR_MAX_PAGES} trang mỗi lần`);
+    const list = wanted ?? Array.from({ length: Math.min(OCR_MAX_PAGES, (await this.pdfText(projectId, documentId, versionNo, [1])).data.page_count) }, (_, i) => i + 1);
+    const body = await this.postToProcessor('/pdf/ocr', absPath, version.originalFileName, { pages: list.join(',') }, 'Không OCR được file PDF');
+    return { version, data: body as unknown as OcrResult };
+  }
+
   private async getPdfVersion(projectId: string, documentId: string, versionNo: number) {
     const r = await this.getVersionFile(projectId, documentId, versionNo);
     if (r.version.extension !== 'pdf') throw new BadRequestException('Chỉ đọc được file PDF');
@@ -223,6 +245,7 @@ export class DocumentsService {
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
       const detail = body.detail;
+      if (res.status === 503) throw new ServiceUnavailableException(typeof detail === 'string' ? detail : failMsg);
       throw new BadRequestException(typeof detail === 'string' ? detail : failMsg);
     }
     return body;

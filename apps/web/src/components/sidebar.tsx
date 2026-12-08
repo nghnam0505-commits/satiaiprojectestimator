@@ -28,7 +28,7 @@ export function Sidebar() {
             >
               <Icon className="h-4 w-4 shrink-0" />
               <span className="flex-1 truncate">{item.label}</span>
-              {!item.ready && 'sprint' in item && <span className="rounded bg-white/10 px-1.5 text-[10px]">S{item.sprint}</span>}
+              {!item.ready && item.sprint && <span className="rounded bg-white/10 px-1.5 text-[10px]">S{item.sprint}</span>}
             </Link>
           );
         })}

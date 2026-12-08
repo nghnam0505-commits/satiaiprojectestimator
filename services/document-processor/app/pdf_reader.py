@@ -81,3 +81,7 @@ def render_page(content: bytes, page: int, dpi: int = 110, max_px: int = 1600) -
         return buf.getvalue()
     finally:
         doc.close()
+
+
+def page_count(content: bytes) -> int:
+    return len(_reader(content).pages)

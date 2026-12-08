@@ -125,12 +125,26 @@ Lưu ý: file Excel chứa số (không phải công thức); dấu phân cách 
 
 **AI Project Assistant** (menu hoặc nút “Trợ lý AI” trên trang dự án):
 1. Chọn dự án, tạo hội thoại.
-2. (Tùy chọn) Tick tài liệu cần gửi kèm (PDF/ảnh). PDF: “Chữ trích” (nhanh, cần PDF có lớp chữ) hoặc “Ảnh trang” (cần model đọc ảnh); ô Trang để chọn trang, VD `1,3`.
+2. (Tùy chọn) Tick tài liệu cần gửi kèm (PDF/ảnh). PDF: “Chữ trích” (nhanh, cần PDF có lớp chữ), “Ảnh trang” (cần model đọc ảnh) hoặc “OCR (bản scan)” (nhận dạng chữ trên máy chủ công ty, không cần model đọc ảnh); ô Trang để chọn trang, VD `1,3`.
 3. Chọn loại yêu cầu: **Hỏi đáp**, **Phân tích yêu cầu dự án** (8 mục: tóm tắt, phạm vi, nhóm hạng mục, thông tin thiếu, câu hỏi khảo sát, đề xuất phương án, rủi ro, tiến độ sơ bộ) hoặc **Đề xuất hạng mục BOQ**. Nhập nội dung → Gửi (Ctrl+Enter).
 4. Tài liệu mật gửi tới AI bên ngoài: hệ thống hỏi xác nhận trước khi gửi.
 5. Mỗi ý trong kết quả có nhãn nguồn: **Lấy từ hồ sơ** (kèm trang), **Người dùng nhập**, **AI suy luận**, **Chưa xác minh**. “Lấy từ hồ sơ” chỉ hợp lệ khi có gửi hồ sơ – nếu không, hệ thống tự hạ thành “Chưa xác minh”.
 6. Đề xuất BOQ nằm ở cột phải, trạng thái **chờ duyệt**, không có giá. Bấm **Duyệt → BOQ**, chọn nhóm BOQ, sửa tên/ĐVT; khối lượng chỉ ghi khi có cơ sở (bắt buộc nhập cơ sở). Dòng BOQ tạo ra ở trạng thái Nháp, chưa có giá vốn, nguồn “AI đề xuất – người dùng duyệt”. Bấm **Bỏ** để từ chối.
 7. Khi model chính lỗi (hết quota, quá tải…) hệ thống tự thử model dự phòng và hiện “Đã thử: …”.
+
+## 9f. Đơn giá nhân công, phương án thiết kế, OCR (Sprint 7)
+
+**Thư viện đơn giá nhân công** (menu Đơn giá nhân công): + Thêm đơn giá → nhập mã, tên, đơn giá (giá vốn), ĐVT (công, giờ, điểm, m…) và **nguồn tham chiếu** (bắt buộc). Bấm **Xác nhận** (ghi tên người xác nhận) – chỉ đơn giá đã xác nhận mới chọn được trong BOQ. Đổi giá: **Phiên bản mới** (bản cũ giữ lại), xác nhận bản mới, rồi bấm “Cập nhật giá thư viện” trong BOQ để các dòng nháp chuyển sang giá mới. Trong form dòng BOQ: Nguồn giá vốn = “Theo đơn giá nhân công (thư viện)” → chọn đơn giá; ĐVT dòng theo ĐVT của đơn giá.
+
+**Phương án thiết kế** (menu Phương án thiết kế hoặc nút trên trang dự án):
+1. **AI soạn nháp**: chọn bộ môn, tên phương án, mô tả yêu cầu; tick tài liệu gửi kèm (PDF chữ trích / ảnh trang / **OCR** cho bản scan). AI không ghi giá; khối lượng không có cơ sở bị bỏ. Hoặc **Phương án mới** để tự nhập.
+2. Đọc bản nháp: mỗi ý có nhãn nguồn. Ô vàng **“Nội dung kỹ sư phải kiểm tra”** luôn có với nội dung điện (công suất, dòng điện, tiết diện dây, sụt áp, CB, tiếp địa, chịu tải) – kỹ sư phải tính/kiểm tra trước khi duyệt.
+3. **Sửa (tạo phiên bản mới)**: sửa từng mục, hạng mục (có khối lượng thì phải ghi cơ sở), tiến độ. Phiên bản cũ giữ nguyên, xem lại bằng ô Phiên bản.
+4. **Gửi duyệt** (bản AI) → **Duyệt / Không duyệt**: ghi tên người duyệt; không duyệt phải ghi lý do. Sửa phương án đã duyệt → quay về Chờ duyệt.
+5. **Chuyển sang BOQ** (chỉ phương án đã duyệt): chọn nhóm BOQ cùng bộ môn, chọn hạng mục, khối lượng + cơ sở. Dòng BOQ tạo ra ở trạng thái Nháp, chưa có giá vốn, nguồn “Phương án thiết kế”. Mỗi phiên bản chỉ chuyển một lần.
+6. Xuất **Thuyết minh kỹ thuật (11.1)** theo phiên bản đang xem (chưa duyệt → có dấu BẢN NHÁP) và **Kế hoạch thi công (11.5)** gộp các phương án đã duyệt – Excel/Word/PDF, không có giá.
+
+**OCR**: dùng cho PDF scan / ảnh chụp (không có lớp chữ). Nhận dạng chạy trên máy chủ công ty (không gửi ra ngoài). Kết quả có thể sai – đặc biệt số liệu, ký hiệu bản vẽ, chữ viết tay; luôn đối chiếu bản gốc. Tối đa 10 trang mỗi lần.
 
 ## 10. Cài đặt hệ thống
 Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu. Nhập **thông tin doanh nghiệp** và logo (dùng cho file xuất). Khai báo **thuế suất VAT** (mã, tên, loại: có thuế suất / 0% / không chịu thuế). Thuế suất đã dùng trong dự toán không đổi được tỷ lệ – tạo mã mới và ngừng dùng mã cũ.

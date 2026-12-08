@@ -38,8 +38,8 @@ S8 Hoàn thiện: backup/restore, đăng nhập & phân quyền, đóng gói cà
 | S4 | Chi phí trực tiếp/gián tiếp/dự phòng theo dự án, Margin tổng/bộ môn/nhóm/dòng, chiết khấu, VAT cấu hình, cảnh báo margin, báo cáo lợi nhuận | Dự toán nội bộ | **Hoàn thành** (kèm thư viện định mức 5.4; đơn giá nhân công chuyển S6) |
 | S5 | Xuất XLSX/DOCX/PDF, template SatiGroup (bảng hiện tại + phần giá thành/lợi nhuận), báo giá khách hàng (không giá vốn), cấu hình logo/công ty | Bộ hồ sơ đầu ra | **Hoàn thành** (BOQ, dự toán nội bộ, báo giá; thuyết minh 11.1, kế hoạch thi công 11.5 và đơn giá nhân công chuyển S6) |
 | S6 | AI Provider Manager (Gemini, Groq, Ollama, OpenAI), API Key mã hóa, chọn model + dự phòng, AI chat theo dự án, phân tích văn bản/PDF/ảnh, đề xuất BOQ ở trạng thái chờ duyệt, theo dõi token | AI chạy với provider thật | **Hoàn thành phần mềm** – kiểm thử với máy chủ AI giả lập; chờ người dùng xác nhận với key thật. Chuyển S7: phương án thiết kế (Module 05), thuyết minh 11.1, kế hoạch thi công 11.5, đơn giá nhân công, OCR |
-| S7 | DXF parser (ezdxf), chuyển DWG (ODA), layer/block/dimension, bản đồ tham chiếu khối lượng | Báo cáo khả năng & giới hạn CAD | |
-| S8 | Đăng nhập + phân quyền backend, backup/restore (pg_dump + storage, kiểm tra toàn vẹn), kiểm thử tổng thể, bảo mật, hướng dẫn, đóng gói | Nghiệm thu Phase 1 | |
+| S7 | Phương án thiết kế (Module 05), thuyết minh 11.1, kế hoạch thi công 11.5, đơn giá nhân công, OCR (chuyển từ S6). DXF/DWG chuyển S8 | Phương án → BOQ, hồ sơ kỹ thuật | **Hoàn thành** – AI kiểm thử với máy chủ giả lập; OCR với Tesseract thật |
+| S8 | DXF parser (ezdxf), DWG (ODA), đăng nhập + phân quyền backend, backup/restore (pg_dump + storage, kiểm tra toàn vẹn), kiểm thử tổng thể, bảo mật, hướng dẫn, đóng gói | Nghiệm thu Phase 1 | |
 
 ## 4. Định nghĩa hoàn thành (mỗi module)
 

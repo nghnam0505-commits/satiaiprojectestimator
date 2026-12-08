@@ -117,6 +117,16 @@ Thông tin doanh nghiệp lưu ở `system_settings` khóa `company` và `compan
 
 Định tuyến model lưu ở `system_settings` khóa `ai_routing` `{primaryModelId, fallbackModelIds[], visionModelId}`.
 
+## 2g. Bảng Sprint 7 (migration `sprint7_labor_rates`, `sprint7_design_options`)
+
+| Bảng | Mục đích | Ghi chú |
+|---|---|---|
+| `labor_rates` | Thư viện đơn giá nhân công | unique (code, version); `name`, `trade`, `unit`, `rate Decimal(20,4)` (CHECK ≥ 0), `reference_source` (bắt buộc), `effective_from`, `scope`, `confirmed_by/at`, `is_active`. **Trigger** `sati_labor_rate_guard`: chặn DELETE, chặn sửa mã/phiên bản/đơn giá/ĐVT/nguồn và sửa xác nhận đã có – đổi giá bằng phiên bản mới |
+| `boq_items.labor_rate_id` | Dòng BOQ dùng đơn giá nhân công | khi `cost_source = LABOR_RATE`; `cost_note` ghi mã, phiên bản, nguồn |
+| `design_options` | Phương án thiết kế theo bộ môn | `code` PA-NN unique theo dự án (bộ đếm `code_sequences`), `status` AI_DRAFT / PENDING_REVIEW / APPROVED / REJECTED, `current_revision_no` (CHECK ≥ 1), `approved_revision_no`, `transferred_revision_no`, `version` (khóa lạc quan), xóa mềm |
+| `design_revisions` | Nội dung từng phiên bản | `content` JSON (tóm tắt, yêu cầu, giải pháp, hạng mục không giá, tiêu chuẩn, biện pháp, tiến độ, rủi ro, nội dung kỹ sư kiểm tra – mỗi ý có nguồn), `source` AI/USER, provider/model/`usage_log_id`, `attachments` JSON; **trigger append-only** |
+| `design_approvals` | Gửi duyệt / duyệt / không duyệt / chuyển BOQ | `revision_no`, `action`, `approver_name` (người thật), `note`; **trigger append-only** |
+
 ## 3. Thiết kế các nhóm bảng cho sprint sau
 
 Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).

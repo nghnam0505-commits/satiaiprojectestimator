@@ -62,8 +62,8 @@ export const aiAttachmentSchema = z.object({
   documentId: z.string().uuid(),
   /** Trang PDF được chọn (đánh số từ 1). Bỏ trống = tối đa các trang đầu theo giới hạn */
   pages: z.array(z.number().int().min(1)).max(50).optional(),
-  /** TEXT = gửi chữ trích từ PDF; IMAGE = gửi ảnh trang (cần model có vision) */
-  mode: z.enum(['TEXT', 'IMAGE']).default('TEXT'),
+  /** TEXT = gửi chữ trích từ PDF; IMAGE = gửi ảnh trang (cần model có vision); OCR = nhận dạng chữ cục bộ (Tesseract) rồi gửi chữ */
+  mode: z.enum(['TEXT', 'IMAGE', 'OCR']).default('TEXT'),
 });
 export const aiSendSchema = z.object({
   task: z.enum(['CHAT', 'ANALYZE', 'BOQ_SUGGEST']).default('CHAT'),

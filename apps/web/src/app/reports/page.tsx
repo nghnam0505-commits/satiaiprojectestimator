@@ -24,7 +24,7 @@ export default function ReportsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Báo cáo & file đã xuất"
-        description="Mỗi lần xuất tạo một file mới và được ghi nhật ký (không ghi đè, không xóa). Xuất BOQ tại trang BOQ, dự toán nội bộ tại tab Phiên bản & duyệt, báo giá tại trang báo giá."
+        description="Mỗi lần xuất tạo một file mới và được ghi nhật ký (không ghi đè, không xóa). Xuất BOQ tại trang BOQ, dự toán nội bộ tại tab Phiên bản & duyệt, báo giá tại trang báo giá, thuyết minh kỹ thuật và kế hoạch thi công tại trang Phương án thiết kế của dự án."
         actions={
           <Select aria-label="Loại tài liệu" value={docType} onChange={(e) => setDocType(e.target.value as '' | ExportDocType)} className="w-56">
             <option value="">Tất cả loại tài liệu</option>

@@ -111,10 +111,10 @@ export interface ImportBatch {
 export interface Discipline { id: string; code: string; name: string; sortOrder: number; isActive: boolean }
 export type BoqItemType = 'MATERIAL' | 'EQUIPMENT' | 'LABOR' | 'CONSUMABLE' | 'SERVICE' | 'WORK_PACKAGE';
 export type BoqFormulaType = 'MANUAL' | 'L_W' | 'L_W_H' | 'QTY_X_POSITIONS' | 'POINTS_X_NORM' | 'DRAWING';
-export type BoqCostSource = 'NONE' | 'LIBRARY_QUOTE' | 'MANUAL';
+export type BoqCostSource = 'NONE' | 'LIBRARY_QUOTE' | 'MANUAL' | 'LABOR_RATE';
 export interface BoqCategory { id: string; sheetId: string; disciplineId: string; code: string; name: string; sortOrder: number; discipline: Discipline }
 export interface BoqItemSource {
-  id: string; sourceType: 'MANUAL' | 'EXCEL_IMPORT' | 'DRAWING' | 'AI_SUGGESTION'; documentId: string | null; documentVersionNo: number | null;
+  id: string; sourceType: 'MANUAL' | 'EXCEL_IMPORT' | 'DRAWING' | 'AI_SUGGESTION' | 'DESIGN'; documentId: string | null; documentVersionNo: number | null;
   fileName: string | null; sheetOrPage: string | null; layer: string | null; reference: string | null; importRowId: string | null;
   method: string | null; confidence: string | null; verificationStatus: string; note: string | null; createdAt: string;
 }
@@ -126,6 +126,8 @@ export interface BoqItem {
   costNote: string | null; sourceType: BoqItemSource['sourceType']; note: string | null; status: 'DRAFT' | 'APPROVED';
   approvedAt: string | null; sortOrder: number; createdAt: string; updatedAt: string; normId?: string | null;
   norm?: { id: string; code: string; version: number; name: string; value: string } | null;
+  laborRateId?: string | null;
+  laborRate?: { id: string; code: string; version: number; name: string; rate: string; unit: string } | null;
   sources: BoqItemSource[]; material: { id: string; code: string; name: string; unit: { name: string } } | null;
 }
 export interface BoqGroupTotal { total: string; lines: number; incompleteLines: number }
@@ -150,6 +152,11 @@ export interface TaxRate { id: string; code: string; name: string; kind: 'STANDA
 export interface Norm {
   id: string; code: string; version: number; name: string; normType: string; value: string; unit: string; baseUnit: string;
   scope: string | null; referenceSource: string | null; confirmedBy: string | null; confirmedAt: string | null; isActive: boolean; note: string | null; createdAt: string;
+}
+export interface LaborRate {
+  id: string; code: string; version: number; name: string; trade: string | null; unit: string; rate: string; referenceSource: string;
+  effectiveFrom: string | null; scope: string | null; confirmedBy: string | null; confirmedAt: string | null; isActive: boolean; note: string | null; createdAt: string;
+  _count?: { boqItems: number };
 }
 export type MarginSource = 'CATEGORY' | 'DISCIPLINE' | 'PROJECT' | 'MANUAL_PRICE' | 'NONE';
 export interface EstimateLineCalc {
@@ -232,7 +239,7 @@ export interface CompanySettingsResponse {
   logo: { fileName: string; mime: string; size: number; updatedAt: string } | null;
 }
 export type ExportFormat = 'XLSX' | 'DOCX' | 'PDF';
-export type ExportDocType = 'BOQ' | 'INTERNAL_ESTIMATE' | 'QUOTATION';
+export type ExportDocType = 'BOQ' | 'INTERNAL_ESTIMATE' | 'QUOTATION' | 'TECHNICAL_PROPOSAL' | 'CONSTRUCTION_PLAN';
 export interface ExportLog {
   id: string; projectId: string | null; docType: ExportDocType; format: ExportFormat; refId: string | null; refRevisionNo: number | null;
   isDraft: boolean; isConfidential: boolean; fileName: string; sizeBytes: string; sha256: string; totals: Record<string, string> | null;
@@ -285,7 +292,7 @@ export interface AiUsageResponse {
 export type AiOrigin = 'EXTRACTED' | 'INFERRED' | 'USER_INPUT' | 'UNVERIFIED';
 export interface AiPoint { text: string; origin: AiOrigin; source: string | null }
 export type AiTask = 'CHAT' | 'ANALYZE' | 'BOQ_SUGGEST';
-export interface AiAttachmentMeta { documentId: string; versionNo: number; fileName: string; mode: 'TEXT' | 'IMAGE'; pages: number[]; notes: string[] }
+export interface AiAttachmentMeta { documentId: string; versionNo: number; fileName: string; mode: 'TEXT' | 'IMAGE' | 'OCR'; pages: number[]; notes: string[] }
 export interface AiMessage {
   id: string; conversationId: string; role: 'USER' | 'ASSISTANT'; task: AiTask; content: string; result: Record<string, unknown> | null;
   attachments: AiAttachmentMeta[]; providerCode: AiProviderCode | null; modelId: string | null; status: 'OK' | 'ERROR' | 'PARSE_ERROR'; errorMessage: string | null; createdAt: string;
@@ -304,3 +311,25 @@ export interface AiSendResponse {
   userMessage: AiMessage; assistantMessage: AiMessage; suggestions: AiSuggestion[];
   attempts: { provider: string; model: string; ok: boolean; errorCode?: string; message?: string }[]; warnings: string[];
 }
+
+// ───────── Sprint 7: Phương án thiết kế ─────────
+export type DesignStatus = 'AI_DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
+export interface DesignItem { name: string; spec: string | null; itemType: BoqItemType; unit: string | null; quantity: string | null; quantityBasis: string | null; origin: AiOrigin; source: string | null }
+export interface DesignPhase { phase: string; durationDays: number | null; note: string | null; origin: AiOrigin }
+export interface DesignContent {
+  summary: string; requirements: AiPoint[]; solution: AiPoint[]; items: DesignItem[]; standards: AiPoint[]; constructionSteps: AiPoint[];
+  schedule: DesignPhase[]; risks: AiPoint[]; engineeringChecks: AiPoint[];
+}
+export interface DesignRevision {
+  id: string; optionId: string; revisionNo: number; content: DesignContent; source: 'AI' | 'USER'; providerCode: AiProviderCode | null; modelId: string | null;
+  usageLogId: string | null; attachments: AiAttachmentMeta[]; note: string | null; createdAt: string;
+}
+export interface DesignApproval { id: string; revisionNo: number; action: 'SUBMIT' | 'APPROVE' | 'REJECT' | 'TRANSFER_BOQ'; approverName: string | null; note: string | null; createdAt: string }
+export interface DesignOptionSummary {
+  id: string; projectId: string; disciplineId: string; code: string; title: string; status: DesignStatus; currentRevisionNo: number;
+  approvedRevisionNo: number | null; transferredRevisionNo: number | null; version: number; createdAt: string; updatedAt: string;
+  discipline: { id: string; code: string; name: string };
+}
+export interface DesignOption extends DesignOptionSummary { revisions: DesignRevision[]; approvals: DesignApproval[] }
+export interface OcrPage { page: number; text: string; chars: number; words: number; low_confidence_words: number; mean_confidence: number | null; lang: string }
+export interface OcrResponse { version: { versionNo: number; originalFileName: string }; data: { page_count: number; pages: OcrPage[]; low_confidence_threshold: number } }

@@ -18,7 +18,7 @@ import { AiGatewayService } from './ai-gateway.service';
 export const AI_LIMITS = { maxTextChars: 60_000, maxImagePagesPerDoc: 5, defaultImagePages: 3, historyMessages: 10, historyChars: 4000 };
 const IMAGE_EXT: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
 
-interface AttachmentMeta { documentId: string; versionNo: number; fileName: string; title: string; mode: 'TEXT' | 'IMAGE'; pages: number[]; isConfidential: boolean; notes: string[] }
+interface AttachmentMeta { documentId: string; versionNo: number; fileName: string; title: string; mode: 'TEXT' | 'IMAGE' | 'OCR'; pages: number[]; isConfidential: boolean; notes: string[] }
 
 /** EXTRACTED (lấy từ hồ sơ) chỉ hợp lệ khi có hồ sơ đính kèm – nếu không, hạ xuống “Chưa xác minh”. */
 export function checkOrigin<T extends { origin: AiPoint['origin'] }>(p: T, hasDocs: boolean): T {
@@ -192,6 +192,36 @@ export class AiAssistantService {
     return { userMessage: userMsg, assistantMessage, suggestions, attempts: result.attempts, warnings: result.warnings };
   }
 
+  /**
+   * Gọi AI một lần (không qua hội thoại) – dùng cho AI soạn nháp phương án thiết kế.
+   * Cùng quy tắc: chỉ khi người dùng bấm, tài liệu mật cần xác nhận, ghi nhật ký gọi AI.
+   */
+  async runOnce(opts: { projectId: string; task: string; content: string; extraContext?: string; attachments: AiSendInput['attachments']; confirmConfidential: boolean; auditEntity: { type: string; id: string } }) {
+    const userId = await this.currentUser.getId();
+    const { metas, parts, needsVision } = await this.buildAttachments(opts.projectId, opts.attachments);
+    const confidential = metas.filter((m) => m.isConfidential);
+    if (confidential.length) {
+      const external = await this.gateway.externalProviders(needsVision);
+      if (external.length && !opts.confirmConfidential) {
+        throw new ConflictException({
+          code: 'CONFIDENTIAL_CONFIRM_REQUIRED',
+          message: `Tài liệu mật (${confidential.map((m) => m.title).join(', ')}) sẽ được gửi tới dịch vụ AI bên ngoài (${external.join(', ')}). Xác nhận để tiếp tục.`,
+          documents: confidential.map((m) => ({ documentId: m.documentId, title: m.title })), providers: external,
+        });
+      }
+      if (external.length) {
+        await this.audit.log({ entityType: opts.auditEntity.type, entityId: opts.auditEntity.id, action: 'AI_SEND_CONFIDENTIAL', after: { documents: confidential.map((m) => m.documentId), providers: external }, userId });
+      }
+    }
+    const system = `${await this.config.prompt(opts.task)}\n\n${await this.projectContext(opts.projectId, opts.task)}${opts.extraContext ? `\n${opts.extraContext}` : ''}`;
+    const result = await this.gateway.call({
+      task: opts.task, projectId: opts.projectId, userId, needsVision,
+      request: { system, messages: [{ role: 'user', parts: [{ type: 'text', text: opts.content }, ...parts] }], json: true, maxTokens: 8192, temperature: 0.2 },
+    });
+    const attachments = metas.map(({ documentId, versionNo, fileName, mode, pages, notes }) => ({ documentId, versionNo, fileName, mode, pages, notes }));
+    return { result, attachments, hasDocs: metas.length > 0 };
+  }
+
   private touch(conversationId: string) {
     return this.prisma.aiConversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
   }
@@ -207,7 +237,25 @@ export class AiAssistantService {
       const v = doc.versions[0];
       if (!v) throw new BadRequestException(`Tài liệu “${doc.title}” chưa có file`);
       const meta: AttachmentMeta = { documentId: doc.id, versionNo: v.versionNo, fileName: v.originalFileName, title: doc.title, mode: a.mode, pages: [], isConfidential: doc.isConfidential, notes: [] };
-      if (IMAGE_EXT[v.extension]) {
+      if (a.mode === 'OCR') {
+        // OCR chạy cục bộ (document-processor) – gửi chữ, không cần model vision; ghi rõ độ tin cậy để AI và người dùng thận trọng
+        const r = await this.documents.ocr(projectId, doc.id, v.versionNo, a.pages);
+        let text = '';
+        const sent: number[] = [];
+        for (const pg of r.data.pages) {
+          if (!pg.text) continue;
+          const chunk = `\n--- Trang ${pg.page} (OCR, độ tin cậy ${pg.mean_confidence ?? '?'}%, cần kiểm tra) ---\n${pg.text}\n`;
+          if (chunk.length > budget) { meta.notes.push(`Dừng ở trang ${pg.page} do vượt giới hạn ${AI_LIMITS.maxTextChars.toLocaleString('vi-VN')} ký tự`); break; }
+          budget -= chunk.length;
+          text += chunk;
+          sent.push(pg.page);
+        }
+        if (!sent.length) throw new BadRequestException(`“${doc.title}”: OCR không nhận dạng được chữ`);
+        const low = r.data.pages.filter((p) => p.mean_confidence !== null && p.mean_confidence < r.data.low_confidence_threshold).map((p) => p.page);
+        meta.notes.push(`Chữ nhận dạng bằng OCR – có thể sai, cần đối chiếu bản gốc${low.length ? `; trang độ tin cậy thấp: ${low.join(', ')}` : ''}`);
+        parts.push({ type: 'text', text: `=== Tài liệu (OCR): ${v.originalFileName} (phiên bản ${v.versionNo}) – chữ do OCR nhận dạng, có thể sai ===${text}` });
+        meta.pages = sent;
+      } else if (IMAGE_EXT[v.extension]) {
         meta.mode = 'IMAGE';
         needsVision = true;
         const { absPath } = await this.documents.getVersionFile(projectId, doc.id, v.versionNo);
@@ -266,7 +314,7 @@ export class AiAssistantService {
       p.scopeOfWork ? `- Phạm vi công việc: ${p.scopeOfWork}` : null,
       p.note ? `- Ghi chú: ${p.note}` : null,
     ].filter(Boolean);
-    if (task === 'BOQ_SUGGEST') {
+    if (task === 'BOQ_SUGGEST' || task === 'DESIGN') {
       const ds = await this.prisma.discipline.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } });
       lines.push(`DANH SÁCH BỘ MÔN (dùng mã ở trường "discipline"): ${ds.map((d) => `${d.code} = ${d.name}`).join('; ')}`);
     }
@@ -299,9 +347,10 @@ export class AiAssistantService {
       costSource: 'NONE', note: input.quantity ? `Cơ sở khối lượng: ${input.quantityBasis}` : 'Chưa có khối lượng – cần bóc tách/khảo sát',
     });
     const created = await this.boq.createItem(s.projectId, item, {
+      sourceType: 'AI_SUGGESTION', method: 'AI đề xuất – người dùng duyệt',
       reference: `Đề xuất AI ${s.id}`,
       note: [`Nguồn AI: ${AI_ORIGINS[payload.origin] ?? payload.origin}`, payload.source ? `(${payload.source})` : null, input.quantity ? `Cơ sở khối lượng: ${input.quantityBasis}` : null].filter(Boolean).join(' '),
-      afterCreate: async (tx, itemId, userId) => {
+      afterCreate: async (tx, [itemId], userId) => {
         const r = await tx.aiSuggestion.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'ACCEPTED', boqItemId: itemId, decidedBy: userId, decidedAt: new Date() } });
         if (r.count !== 1) throw new ConflictException('Đề xuất này đã được xử lý');
         await this.audit.log({ entityType: 'ai_suggestion', entityId: id, action: 'ACCEPT', before: payload, after: { ...input, boqItemId: itemId }, userId }, tx);

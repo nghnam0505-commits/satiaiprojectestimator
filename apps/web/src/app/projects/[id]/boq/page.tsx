@@ -24,7 +24,7 @@ type EditField = 'name' | 'unitName' | 'quantity' | 'unitCost' | 'note';
 const EDIT_FIELDS: EditField[] = ['name', 'unitName', 'quantity', 'unitCost', 'note'];
 type StatusFilter = 'ALL' | 'DRAFT' | 'APPROVED' | 'INCOMPLETE';
 type SortKey = 'DEFAULT' | 'NAME' | 'AMOUNT_DESC';
-const COST_SOURCE_SHORT = { NONE: '—', LIBRARY_QUOTE: 'Thư viện', MANUAL: 'Nhập tay' } as const;
+const COST_SOURCE_SHORT = { NONE: '—', LIBRARY_QUOTE: 'Thư viện', MANUAL: 'Nhập tay', LABOR_RATE: 'Đơn giá NC' } as const;
 
 export default function BoqPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: projectId } = use(params);

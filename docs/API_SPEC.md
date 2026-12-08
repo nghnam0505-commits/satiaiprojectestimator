@@ -156,11 +156,33 @@ API Key chỉ được gửi lên, **không bao giờ trả về**. AI chỉ đ�
 | POST | `/ai/suggestions/:id/accept` | `{categoryId, itemType, name, description, unitName, quantity, quantityBasis}` – có khối lượng phải có cơ sở; tạo dòng BOQ Nháp `costSource NONE`, `sourceType AI_SUGGESTION`; 409 nếu đã xử lý |
 | POST | `/ai/suggestions/:id/reject` | `{note}` |
 
+## Sprint 7 – Đơn giá nhân công, phương án thiết kế, OCR
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET | `/labor-rates?includeInactive=&confirmedOnly=` | Danh sách (kèm số dòng BOQ đang dùng) |
+| POST | `/labor-rates` | `{code, name, trade?, unit, rate, referenceSource (bắt buộc), effectiveFrom?, scope?, note?}` – 409 nếu mã đã có |
+| POST | `/labor-rates/:id/new-version` | Cùng body – phiên bản cũ ngừng dùng, bản mới chưa xác nhận |
+| POST | `/labor-rates/:id/confirm` · `/deactivate` | `{confirmedBy}` / `{}` |
+| GET / POST | `/projects/:id/design-options` | Danh sách / tạo thủ công `{disciplineId, title}` |
+| POST | `/projects/:id/design-options/ai-draft` | `{disciplineId, title, instructions, attachments: [{documentId, pages?, mode: TEXT\|IMAGE\|OCR}], confirmConfidential}` → `{option, rejected, quantityDropped, warnings}`. 409 `CONFIDENTIAL_CONFIRM_REQUIRED`; 422 `AI_BAD_FORMAT` (không tạo phương án) |
+| GET | `/projects/:id/design-options/:optionId` | Chi tiết + mọi phiên bản + lịch sử duyệt |
+| PUT | `/projects/:id/design-options/:optionId` | `{expectedVersion, content, note?}` → phiên bản mới, trạng thái Chờ duyệt; 409 nếu sai version |
+| POST | `…/:optionId/submit` | `{expectedVersion}` – từ AI_DRAFT/REJECTED → PENDING_REVIEW |
+| POST | `…/:optionId/decision` | `{expectedVersion, decision: APPROVE\|REJECT, approverName, note (bắt buộc khi REJECT)}` – chỉ khi PENDING_REVIEW |
+| POST | `…/:optionId/to-boq` | `{expectedVersion, categoryId, items: [{index, quantity\|null, quantityBasis}]}` – chỉ phiên bản đã duyệt mới nhất, nhóm đúng bộ môn, 1 lần/phiên bản (409), có khối lượng phải có cơ sở; dòng BOQ `sourceType DESIGN`, `costSource NONE` |
+| DELETE | `…/:optionId?confirm=true` | Xóa mềm (bắt buộc `confirm=true`) |
+| POST | `…/:optionId/export` | `{format, revisionNo?}` – thuyết minh kỹ thuật 11.1 (`TECHNICAL_PROPOSAL`) |
+| POST | `/projects/:id/construction-plan/export` | `{format}` – kế hoạch thi công 11.5 (`CONSTRUCTION_PLAN`) từ các phương án đã duyệt; 400 nếu chưa có |
+| POST | `/projects/:id/documents/:docId/versions/:n/ocr` | `{pages? (≤10)}` → `{version, data: {page_count, pages: [{page, text, words, low_confidence_words, mean_confidence, lang}], low_confidence_threshold}}`; 503 nếu máy chủ chưa cài Tesseract |
+
 ## Document processor (nội bộ, cổng 8001)
 - `POST /excel/rows` (multipart: file, sheet, start_row, end_row?, columns?) – trả `{rows: [{row, cells: {A: {v, t: n|s|b|d|e, f, err?, noCache?}}}]}`
 | Method | Path | Mô tả |
 |---|---|---|
-| GET | `/health` | Trạng thái + năng lực hiện có (`excel_inspect: true`, pdf/dxf/dwg/ocr: false) |
+| GET | `/health` | Trạng thái + năng lực hiện có (`excel_inspect`, `pdf_text`, `pdf_render`: true; `pdf_ocr`, `image_ocr`, `ocr`: true khi có Tesseract; `dxf`, `dwg`: false) |
 | POST | `/excel/inspect` | multipart `file` (.xlsx/.xlsm) → báo cáo cấu trúc (xem DOCUMENT_PROCESSING.md) |
 | POST | `/pdf/text` | multipart `file` (.pdf), `pages` "1,3" (tùy chọn) → `{page_count, pages: [{page, text, chars, has_text, width_pt, height_pt}], method, ocr: false}` |
 | POST | `/pdf/render` | multipart `file`, `page`, `dpi` (mặc định 110, cạnh dài ≤ 1600 px) → `image/png` |
+| POST | `/pdf/ocr` | multipart `file`, `pages` "1,2" (≤ 20) → `{page_count, pages: [{page, text, chars, words, low_confidence_words, mean_confidence, lang}], method: tesseract-ocr, ocr: true, low_confidence_threshold: 60}`; 503 khi chưa cài Tesseract |
+| POST | `/image/ocr` | multipart `file` (.png/.jpg/.jpeg) → như một trang của `/pdf/ocr` |

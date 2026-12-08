@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { NormInput, TaxRateInput } from '@sati/shared-types';
+import type { LaborRateInput, NormInput, TaxRateInput } from '@sati/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CurrentUserService } from '../common/current-user.service';
@@ -92,6 +92,66 @@ export class RatesNormsService {
     const userId = await this.currentUser.getId();
     const u = await this.prisma.norm.update({ where: { id }, data: { isActive } });
     await this.audit.log({ entityType: 'norm', entityId: id, action: isActive ? 'ACTIVATE' : 'DEACTIVATE', before: n, after: u, userId });
+    return u;
+  }
+
+  // ───────── Đơn giá nhân công (Sprint 7) ─────────
+  laborRates(opts: { includeInactive?: boolean; confirmedOnly?: boolean } = {}) {
+    return this.prisma.laborRate.findMany({
+      where: { ...(opts.includeInactive ? {} : { isActive: true }), ...(opts.confirmedOnly ? { confirmedAt: { not: null } } : {}) },
+      orderBy: [{ code: 'asc' }, { version: 'desc' }],
+      include: { _count: { select: { boqItems: { where: { deletedAt: null } } } } },
+    });
+  }
+
+  private laborData(input: LaborRateInput) {
+    return {
+      name: input.name, trade: input.trade ?? null, unit: input.unit, rate: new Prisma.Decimal(input.rate), referenceSource: input.referenceSource,
+      effectiveFrom: input.effectiveFrom ? new Date(`${input.effectiveFrom}T00:00:00Z`) : null, scope: input.scope ?? null, note: input.note ?? null,
+    };
+  }
+
+  async createLaborRate(input: LaborRateInput) {
+    const code = input.code.toUpperCase();
+    if (await this.prisma.laborRate.findFirst({ where: { code } })) throw new ConflictException(`Mã đơn giá ${code} đã tồn tại – dùng "Tạo phiên bản mới" để đổi đơn giá`);
+    const userId = await this.currentUser.getId();
+    const r = await this.prisma.laborRate.create({ data: { ...this.laborData(input), code, version: 1, createdBy: userId } });
+    await this.audit.log({ entityType: 'labor_rate', entityId: r.id, action: 'CREATE', after: r, userId });
+    return r;
+  }
+
+  /** Đổi đơn giá = phiên bản mới (chưa xác nhận); phiên bản cũ ngừng dùng nhưng giữ nguyên để truy vết BOQ/dự toán cũ. */
+  async newLaborRateVersion(id: string, input: LaborRateInput) {
+    const old = await this.prisma.laborRate.findUnique({ where: { id } });
+    if (!old) throw new NotFoundException('Không tìm thấy đơn giá nhân công');
+    if (input.code.toUpperCase() !== old.code) throw new BadRequestException('Không đổi mã khi tạo phiên bản mới');
+    const userId = await this.currentUser.getId();
+    return this.prisma.$transaction(async (tx) => {
+      const max = await tx.laborRate.aggregate({ where: { code: old.code }, _max: { version: true } });
+      await tx.laborRate.updateMany({ where: { code: old.code, isActive: true }, data: { isActive: false } });
+      const r = await tx.laborRate.create({ data: { ...this.laborData(input), code: old.code, version: (max._max.version ?? 0) + 1, createdBy: userId } });
+      await this.audit.log({ entityType: 'labor_rate', entityId: r.id, action: 'NEW_VERSION', before: old, after: r, userId }, tx);
+      return r;
+    });
+  }
+
+  async confirmLaborRate(id: string, confirmedBy: string) {
+    const r = await this.prisma.laborRate.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('Không tìm thấy đơn giá nhân công');
+    if (r.confirmedAt) throw new ConflictException('Đơn giá đã được xác nhận');
+    if (!r.isActive) throw new ConflictException('Phiên bản đã ngừng dùng – không xác nhận được');
+    const userId = await this.currentUser.getId();
+    const u = await this.prisma.laborRate.update({ where: { id }, data: { confirmedBy, confirmedAt: new Date() } });
+    await this.audit.log({ entityType: 'labor_rate', entityId: id, action: 'CONFIRM', before: r, after: u, userId });
+    return u;
+  }
+
+  async deactivateLaborRate(id: string) {
+    const r = await this.prisma.laborRate.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('Không tìm thấy đơn giá nhân công');
+    const userId = await this.currentUser.getId();
+    const u = await this.prisma.laborRate.update({ where: { id }, data: { isActive: false } });
+    await this.audit.log({ entityType: 'labor_rate', entityId: id, action: 'DEACTIVATE', before: r, after: u, userId });
     return u;
   }
 }
