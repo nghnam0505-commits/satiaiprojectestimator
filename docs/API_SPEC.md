@@ -176,13 +176,24 @@ API Key chỉ được gửi lên, **không bao giờ trả về**. AI chỉ đ�
 | POST | `/projects/:id/construction-plan/export` | `{format}` – kế hoạch thi công 11.5 (`CONSTRUCTION_PLAN`) từ các phương án đã duyệt; 400 nếu chưa có |
 | POST | `/projects/:id/documents/:docId/versions/:n/ocr` | `{pages? (≤10)}` → `{version, data: {page_count, pages: [{page, text, words, low_confidence_words, mean_confidence, lang}], low_confidence_threshold}}`; 503 nếu máy chủ chưa cài Tesseract |
 
+## Sprint 8 – Bản vẽ CAD
+
+| Method | Path | Mô tả |
+|---|---|---|
+| POST | `/projects/:id/documents/:docId/versions/:n/cad-analysis` | Phân tích phiên bản bản vẽ (.dxf; .dwg khi máy chủ có công cụ chuyển đổi) → lưu và trả kết quả `{id, fileName, sourceFormat, unitName, toMeter, result: {units, layers, blocks, lengths, areas, texts, dimensions, warnings…}, boqLinks}`. 400 nếu không phải bản vẽ/file hỏng; 503 nếu DWG mà chưa có công cụ |
+| GET | `/projects/:id/cad-analyses` | Danh sách kết quả (không kèm `result`, có `summary` và số dòng BOQ đã lấy) |
+| GET | `/projects/:id/cad-analyses/:aid` | Chi tiết + `boqLinks` (dòng BOQ lấy từ kết quả này) |
+| POST | `/projects/:id/cad-analyses/:aid/to-boq` | `{lines: [{kind: BLOCK_COUNT\|LAYER_LENGTH\|CLOSED_AREA, layer, block?, categoryId, itemType, name, unitName?, factor?, factorConfirmed, note?}], unitToMeter?, unitConfirmed}` → `{analysis, items}`. Khối lượng máy chủ tính từ kết quả đã lưu; dòng `sourceType DRAWING`, công thức `DRAWING`, `costSource NONE`, Nháp. 400: số liệu không có, trùng, nhóm không thuộc dự án, bằng 0, bản vẽ không ghi đơn vị mà chưa xác nhận hệ số |
+
 ## Document processor (nội bộ, cổng 8001)
 - `POST /excel/rows` (multipart: file, sheet, start_row, end_row?, columns?) – trả `{rows: [{row, cells: {A: {v, t: n|s|b|d|e, f, err?, noCache?}}}]}`
 | Method | Path | Mô tả |
 |---|---|---|
-| GET | `/health` | Trạng thái + năng lực hiện có (`excel_inspect`, `pdf_text`, `pdf_render`: true; `pdf_ocr`, `image_ocr`, `ocr`: true khi có Tesseract; `dxf`, `dwg`: false) |
+| GET | `/health` | Trạng thái + năng lực hiện có (`excel_inspect`, `pdf_text`, `pdf_render`: true; `pdf_ocr`, `image_ocr`, `ocr`: true khi có Tesseract; `dxf`: true; `dwg`: true khi có `dwg2dxf`/`ODAFileConverter`) |
 | POST | `/excel/inspect` | multipart `file` (.xlsx/.xlsm) → báo cáo cấu trúc (xem DOCUMENT_PROCESSING.md) |
 | POST | `/pdf/text` | multipart `file` (.pdf), `pages` "1,3" (tùy chọn) → `{page_count, pages: [{page, text, chars, has_text, width_pt, height_pt}], method, ocr: false}` |
 | POST | `/pdf/render` | multipart `file`, `page`, `dpi` (mặc định 110, cạnh dài ≤ 1600 px) → `image/png` |
 | POST | `/pdf/ocr` | multipart `file`, `pages` "1,2" (≤ 20) → `{page_count, pages: [{page, text, chars, words, low_confidence_words, mean_confidence, lang}], method: tesseract-ocr, ocr: true, low_confidence_threshold: 60}`; 503 khi chưa cài Tesseract |
 | POST | `/image/ocr` | multipart `file` (.png/.jpg/.jpeg) → như một trang của `/pdf/ocr` |
+| POST | `/cad/dxf` | multipart `file` (.dxf) → `{fileName, dxfVersion, units: {insunits, name, toMeter}, modelSpaceEntities, layers, blocks: [{block, layer, count}], lengths: [{layer, entityCount, length, lengthM, byType}], areas: [{layer, count, area, areaM2}], texts (≤ 2000), textTotal, dimensions (≤ 1000), dimensionTotal, skipped, warnings}` |
+| POST | `/cad/dwg` | multipart `file` (.dwg) → chuyển DXF rồi như `/cad/dxf` + `convertedFrom`, `converter`; 503 khi chưa có công cụ |

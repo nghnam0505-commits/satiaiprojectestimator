@@ -213,6 +213,14 @@ export class DocumentsService {
     return { version, data: body as unknown as OcrResult };
   }
 
+  /** Phân tích bản vẽ DXF/DWG trong document-processor (chạy cục bộ, không gọi AI). */
+  async cadAnalyze(projectId: string, documentId: string, versionNo: number) {
+    const { version, absPath } = await this.getVersionFile(projectId, documentId, versionNo);
+    if (version.extension !== 'dxf' && version.extension !== 'dwg') throw new BadRequestException('Chỉ phân tích được bản vẽ .dxf hoặc .dwg');
+    const body = await this.postToProcessor(`/cad/${version.extension}`, absPath, version.originalFileName, {}, 'Không đọc được bản vẽ');
+    return { version, data: body };
+  }
+
   private async getPdfVersion(projectId: string, documentId: string, versionNo: number) {
     const r = await this.getVersionFile(projectId, documentId, versionNo);
     if (r.version.extension !== 'pdf') throw new BadRequestException('Chỉ đọc được file PDF');

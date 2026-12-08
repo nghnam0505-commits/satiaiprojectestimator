@@ -1,4 +1,33 @@
-# Báo cáo kiểm thử – Sprint 0 → 7
+# Báo cáo kiểm thử – Sprint 0 → 8
+
+## Sprint 8 – Đọc bản vẽ CAD (DXF/DWG), tạo BOQ từ bản vẽ (08/12/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ**. UI: `node apps/web/e2e/smoke.mjs` trên bản build production + máy chủ AI giả lập + document-processor → **60/60 bước**, không lỗi console.
+
+> Bản vẽ kiểm thử là file DXF **do hệ thống dựng** bằng ezdxf (`services/document-processor/tests/make_dxf_fixture.py`, số liệu biết trước: tường 7 m, phòng 5×4 m = 20 m², 3 ổ cắm + 2 đèn) – **chưa kiểm thử với bản vẽ thật của SatiGroup**. DWG: môi trường không có LibreDWG/ODA ⇒ chỉ kiểm thử đường chuyển đổi bằng công cụ giả lập và trường hợp “chưa có công cụ” (503).
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck (5 workspace) + Ruff | Đạt, 0 lỗi |
+| Unit – shared-types (5 test mới `cad.test.ts`: block bắt buộc tên, không nhận khối lượng từ trình duyệt, hệ số đơn vị, tham chiếu, nhận diện điện) | **49/49** |
+| Unit – api / calculation-engine / web | **54/54** · **65/65** · **10/10** |
+| Integration – API + PostgreSQL thật | **142/142** (7 test mới trong `cad.e2e-spec.ts`) |
+| Document processor (Pytest) | **28/28** (7 test mới `test_cad.py`: số liệu bản vẽ mẫu, polyline có cung + không đơn vị, endpoint, file sai/rỗng, DWG không có công cụ, DWG qua công cụ giả lập, health) |
+| UI thao tác thực tế (Chrome headless) | **60/60 bước** (2 bước mới: tải DXF → phân tích → xem block/diện tích/chữ; chọn số liệu → hộp thoại xem trước 7,7 m với hệ số xác nhận → 2 dòng BOQ nháp, kiểm tra khối lượng/nguồn/cảnh báo điện qua API và trên bảng BOQ) |
+
+### Đối chiếu yêu cầu Sprint 8
+
+| Yêu cầu | Kết quả |
+|---|---|
+| Không tạo khối lượng chính thức khi chưa có cơ sở / chưa xác nhận | Đạt – chỉ người dùng chọn số liệu mới tạo dòng; dòng ở trạng thái Nháp; khối lượng có cơ sở ghi rõ (vd. “tổng chiều dài 2 đối tượng trên layer TUONG = 7000 mm = 7 m”) |
+| Khối lượng không lấy từ trình duyệt | Đạt – gửi `quantity: 999` bị bỏ, máy chủ tính lại 3 từ kết quả đã lưu |
+| Bản vẽ không ghi đơn vị | Đạt – lấy chiều dài/diện tích bị chặn (400) đến khi người dùng nhập và xác nhận hệ số; đếm block không cần; hệ số người dùng ghi vào cơ sở khối lượng |
+| Hệ số hao hụt không tự áp | Đạt – hệ số chỉ có hiệu lực khi xác nhận (dùng chung kiểm tra của BOQ) |
+| Ghi nguồn | Đạt – `boq_item_sources`: DRAWING, tài liệu, phiên bản, tên file, layer, tham chiếu block/layer, mã kết quả phân tích, USER_CONFIRMED; nhật ký `cad_analysis TO_BOQ` |
+| Không ghi đè lịch sử | Đạt – `cad_analyses` trigger chặn UPDATE/DELETE; phân tích lại tạo bản ghi mới |
+| Nội dung điện gắn cờ kỹ sư kiểm tra | Đạt – nhóm bộ môn Điện, tên hạng mục có từ khóa điện, layer/block kiểu `E_DIEN`, `O_CAM` → ghi chú “Kỹ sư điện phải tính toán và kiểm tra…” |
+| Lỗi một dòng không tạo dòng nào | Đạt – block không có, chọn trùng, nhóm của dự án khác → 400, số dòng BOQ không đổi |
+| Không gửi ra ngoài, không dùng AI | Đạt – đọc bản vẽ trong document-processor cục bộ |
 
 ## Sprint 7 – Phương án thiết kế, 11.1 / 11.5, đơn giá nhân công, OCR (07/12/2026)
 

@@ -193,6 +193,7 @@ model Project {
   aiConversations AiConversation[]
   aiSuggestions   AiSuggestion[]
   designOptions   DesignOption[]
+  cadAnalyses     CadAnalysis[]
 
   @@index([status])
   @@index([customerId])
@@ -283,8 +284,9 @@ model ProjectDocument {
   updatedBy        String?          @map("updated_by") @db.Uuid
   deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
-  project  Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  versions DocumentVersion[]
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  versions    DocumentVersion[]
+  cadAnalyses CadAnalysis[]
 
   @@index([projectId, deletedAt])
   @@map("project_documents")
@@ -820,6 +822,8 @@ model BoqItemSource {
   layer              String?       @db.VarChar(100)
   reference          String?       @db.VarChar(255)
   importRowId        String?       @map("import_row_id") @db.Uuid
+  /// Kết quả phân tích bản vẽ CAD làm cơ sở khối lượng (Sprint 8)
+  cadAnalysisId      String?       @map("cad_analysis_id") @db.Uuid
   method             String        @db.VarChar(100)
   confidence         Decimal?      @db.Decimal(5, 4)
   verificationStatus String        @default("UNVERIFIED") @map("verification_status") @db.VarChar(20)
@@ -827,9 +831,11 @@ model BoqItemSource {
   createdBy          String?       @map("created_by") @db.Uuid
   createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  item BoqItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  item        BoqItem      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  cadAnalysis CadAnalysis? @relation(fields: [cadAnalysisId], references: [id], onDelete: Restrict)
 
   @@index([itemId])
+  @@index([cadAnalysisId])
   @@map("boq_item_sources")
 }
 
@@ -1591,4 +1597,32 @@ model DesignApproval {
 
   @@index([optionId, createdAt])
   @@map("design_approvals")
+}
+
+// ───────────────────────────── Bản vẽ CAD (Sprint 8) ─────────────────────────────
+
+/// Kết quả phân tích một phiên bản bản vẽ DXF/DWG. Chỉ ghi thêm – phân tích lại tạo bản ghi mới.
+/// Số liệu là đo hình học trên bản vẽ, chưa phải khối lượng chính thức.
+model CadAnalysis {
+  id                String   @id @default(uuid()) @db.Uuid
+  projectId         String   @map("project_id") @db.Uuid
+  documentId        String   @map("document_id") @db.Uuid
+  documentVersionNo Int      @map("document_version_no")
+  fileName          String   @map("file_name") @db.VarChar(255)
+  /// DXF hoặc DWG (DWG được chuyển sang DXF trên máy chủ)
+  sourceFormat      String   @map("source_format") @db.VarChar(10)
+  /// Đơn vị bản vẽ ($INSUNITS); null = bản vẽ không ghi đơn vị
+  unitName          String?  @map("unit_name") @db.VarChar(20)
+  toMeter           Decimal? @map("to_meter") @db.Decimal(18, 9)
+  result            Json
+  createdBy         String?  @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project  Project         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  sources  BoqItemSource[]
+
+  @@index([projectId, createdAt])
+  @@index([documentId, documentVersionNo])
+  @@map("cad_analyses")
 }

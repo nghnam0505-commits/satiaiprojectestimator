@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 
+from .cad_reader import analyze_dwg, analyze_dxf, dwg_available
 from .excel_inspector import inspect_workbook
 from .excel_rows import read_rows
 from .ocr import ocr_available, ocr_image, ocr_pdf
@@ -25,8 +26,8 @@ def health() -> dict:
             "pdf_render": True,
             "pdf_ocr": ocr_available(),  # Tesseract (vie+eng) – chạy cục bộ
             "image_ocr": ocr_available(),
-            "dxf": False,  # chưa triển khai
-            "dwg": False,  # chưa triển khai – cần ODA File Converter
+            "dxf": True,  # ezdxf – đọc layer, block, đường, diện tích, chữ, kích thước
+            "dwg": dwg_available(),  # cần LibreDWG dwg2dxf hoặc ODA File Converter trên máy chủ
             "ocr": ocr_available(),
         },
     }
@@ -138,3 +139,35 @@ async def image_ocr_endpoint(file: Annotated[UploadFile, File()]) -> dict:
         return ocr_image(content)
     except (ValueError, RuntimeError) as exc:
         raise _ocr_error(exc) from exc
+
+
+async def _read_cad(file: UploadFile, ext: str) -> tuple[str, bytes]:
+    name = file.filename or ""
+    if not name.lower().endswith(ext):
+        raise HTTPException(status_code=400, detail=f"Chỉ hỗ trợ file {ext}")
+    content = await file.read(MAX_BYTES + 1)
+    if len(content) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="File vượt quá 100 MB")
+    return name, content
+
+
+@app.post("/cad/dxf")
+async def cad_dxf_endpoint(file: Annotated[UploadFile, File()]) -> dict:
+    """Phân tích bản vẽ DXF (Model space). Số liệu tham khảo – người dùng phải kiểm tra trước khi đưa vào BOQ."""
+    name, content = await _read_cad(file, ".dxf")
+    try:
+        return analyze_dxf(content, name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/cad/dwg")
+async def cad_dwg_endpoint(file: Annotated[UploadFile, File()]) -> dict:
+    """DWG → DXF bằng công cụ trên máy chủ rồi phân tích. 503 nếu máy chủ chưa có công cụ chuyển đổi."""
+    name, content = await _read_cad(file, ".dwg")
+    try:
+        return analyze_dwg(content, name)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

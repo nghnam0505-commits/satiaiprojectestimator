@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileInput, FileSearch, History, Lock, Trash2, Upload } from 'lucide-react';
+import { Download, FileInput, FileSearch, History, Lock, ScanSearch, Trash2, Upload } from 'lucide-react';
 import { ALLOWED_DOCUMENT_EXTENSIONS, DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, isAllowedDocument } from '@sati/shared-types';
 import { api, API_URL } from '@/lib/api';
 import type { DocumentVersion, ProjectDocument } from '@/lib/types';
@@ -125,6 +125,11 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
                       {v && ['xlsx', 'xlsm'].includes(v.extension) && (
                         <Link href={`/imports/new?projectId=${projectId}&documentId=${d.id}&versionNo=${v.versionNo}`} title="Import vào thư viện vật tư">
                           <Button size="sm" variant="ghost" type="button"><FileInput className="h-4 w-4" /> Import</Button>
+                        </Link>
+                      )}
+                      {v && ['dxf', 'dwg'].includes(v.extension) && (
+                        <Link href={`/projects/${projectId}/drawings`} title="Phân tích bản vẽ CAD (đếm block, chiều dài, diện tích)">
+                          <Button size="sm" variant="ghost" type="button"><ScanSearch className="h-4 w-4" /> Phân tích</Button>
                         </Link>
                       )}
                       <Button size="icon" variant="ghost" title="Phiên bản" onClick={() => setVersionsOf(d.id)}><History className="h-4 w-4" /></Button>

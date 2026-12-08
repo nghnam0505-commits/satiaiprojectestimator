@@ -146,5 +146,15 @@ Lưu ý: file Excel chứa số (không phải công thức); dấu phân cách 
 
 **OCR**: dùng cho PDF scan / ảnh chụp (không có lớp chữ). Nhận dạng chạy trên máy chủ công ty (không gửi ra ngoài). Kết quả có thể sai – đặc biệt số liệu, ký hiệu bản vẽ, chữ viết tay; luôn đối chiếu bản gốc. Tối đa 10 trang mỗi lần.
 
+## 9g. Phân tích bản vẽ CAD (Sprint 8)
+
+1. Tải bản vẽ **.dxf** lên mục **Hồ sơ và bản vẽ** của dự án (DWG: chỉ đọc được khi máy chủ có công cụ chuyển đổi – nếu báo “chưa có công cụ”, mở bản vẽ trong AutoCAD và **Save As → DXF**).
+2. Bấm **Phân tích** (cạnh file) hoặc nút **Bản vẽ CAD** trên trang dự án → chọn bản vẽ → **Phân tích**. Việc đọc chạy trên máy chủ công ty, không gửi ra ngoài, không dùng AI. Mỗi lần phân tích được lưu lại (không ghi đè).
+3. Xem kết quả: đơn vị bản vẽ, **Đếm block** (theo tên block và layer), **Chiều dài theo layer** (đơn vị bản vẽ và mét), **Diện tích** polyline kín, **Chữ**, **Kích thước**, **Layer**. Đọc kỹ ô cảnh báo màu vàng (vd. bản vẽ không ghi đơn vị; đường nằm trong block không được cộng).
+4. Tick các số liệu cần dùng → **Đưa … số liệu vào BOQ**: đặt tên hạng mục, nhóm BOQ, loại, ĐVT; hệ số (hao hụt, đoạn đi đứng…) chỉ áp dụng khi tick **xác nhận**. Bản vẽ không ghi đơn vị: nhập số mét cho 1 đơn vị bản vẽ (vd. 0.001 nếu vẽ theo mm) và tick xác nhận. Cột “Xem trước” chỉ để tham khảo – máy chủ tính lại khi tạo.
+5. Dòng BOQ tạo ra ở trạng thái **Nháp**, chưa có giá vốn, công thức “Theo bản vẽ”, ghi chú cơ sở khối lượng; hạng mục điện có ghi chú kỹ sư điện phải kiểm tra. Tab **Đã đưa vào BOQ** liệt kê các dòng đã lấy từ kết quả này.
+
+Lưu ý: số liệu là số đo hình học trên mặt bằng – kiểm tra với bản vẽ gốc trước khi duyệt dòng BOQ.
+
 ## 10. Cài đặt hệ thống
 Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu. Nhập **thông tin doanh nghiệp** và logo (dùng cho file xuất). Khai báo **thuế suất VAT** (mã, tên, loại: có thuế suất / 0% / không chịu thuế). Thuế suất đã dùng trong dự toán không đổi được tỷ lệ – tạo mã mới và ngừng dùng mã cũ.

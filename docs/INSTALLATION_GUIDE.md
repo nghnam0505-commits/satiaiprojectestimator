@@ -58,6 +58,9 @@ pnpm db:deploy && pnpm db:seed  # tạo bảng + dữ liệu nền
 # Document processor
 # OCR (Sprint 7) cần Tesseract + gói tiếng Việt. Ubuntu/Debian: sudo apt-get install tesseract-ocr tesseract-ocr-vie
 # Windows: cài Tesseract (bản UB Mannheim) kèm ngôn ngữ Vietnamese và thêm vào PATH. Docker image đã cài sẵn.
+# Bản vẽ DXF (Sprint 8) dùng thư viện Python ezdxf (đã có trong requirements.txt).
+# DWG (tùy chọn): cài ODA File Converter (đăng ký tại opendesign.com, kiểm tra điều khoản) hoặc LibreDWG (dwg2dxf)
+# rồi để trong PATH, hoặc đặt SATI_ODA_CONVERTER / SATI_DWG2DXF = đường dẫn chương trình. Không cài → chỉ đọc được DXF.
 cd services/document-processor
 python -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt     # Windows: .venv\Scripts\pip
