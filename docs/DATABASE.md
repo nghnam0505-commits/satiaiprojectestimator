@@ -134,6 +134,16 @@ Thông tin doanh nghiệp lưu ở `system_settings` khóa `company` và `compan
 | `cad_analyses` | Kết quả phân tích một phiên bản bản vẽ DXF/DWG | `project_id`, `document_id`, `document_version_no` (CHECK ≥ 1), `file_name`, `source_format` (DXF/DWG), `unit_name`, `to_meter Decimal(18,9)` (null = bản vẽ không ghi đơn vị; CHECK > 0), `result` JSON (layer, block, chiều dài, diện tích, chữ, kích thước, cảnh báo); **trigger append-only** – phân tích lại tạo bản ghi mới |
 | `boq_item_sources.cad_analysis_id` | Dòng BOQ lấy khối lượng từ kết quả phân tích nào | FK RESTRICT; cùng với `document_id`, `document_version_no`, `file_name`, `layer`, `reference` (block/layer) |
 
+## 2i. Bảng Sprint 9 (migration `sprint9_auth`)
+
+| Bảng | Mục đích | Ghi chú |
+|---|---|---|
+| `users` (bổ sung) | Đăng nhập | `password_hash` (scrypt, định dạng `scrypt$N$r$p$salt$hash`), `failed_login_count` (CHECK ≥ 0), `locked_until`, `last_login_at`, `password_changed_at`, `must_change_password` |
+| `user_sessions` | Phiên đăng nhập | `token_hash` CHAR(64) UNIQUE (SHA-256 – mã phiên gốc chỉ nằm trong cookie), `ip`, `user_agent`, `last_seen_at`, `expires_at`, `revoked_at` |
+| `roles`, `permissions`, `role_permissions`, `user_roles` | Phân quyền | Đã có từ S1; seed đồng bộ 7 vai trò × 31 quyền (định nghĩa trong `packages/shared-types/src/auth.ts`) |
+
+Sao lưu không dùng bảng: mỗi bản là một thư mục trong `BACKUP_ROOT` có `manifest.json` (SHA-256 từng file, số bản ghi, migration); nhật ký tạo/kiểm tra/xóa ghi vào `audit_logs` (`entity_type = backup`).
+
 ## 3. Thiết kế các nhóm bảng cho sprint sau
 
 Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).

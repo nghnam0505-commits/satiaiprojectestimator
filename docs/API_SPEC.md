@@ -1,8 +1,10 @@
-# Đặc tả REST API (Sprint 1–6)
+# Đặc tả REST API (Sprint 1–9)
 
 Base URL: `http://localhost:4000/api` · JSON UTF-8 · Tiền và số thập phân trả về dạng **chuỗi** · Ngày `YYYY-MM-DD`
 
 Lỗi: `{ "statusCode": 400, "message": "Dữ liệu không hợp lệ", "errors": [{ "field": "name", "message": "Nhập tên dự án" }] }`
+Từ Sprint 9 mọi API cần **đăng nhập** (cookie `sati_session` HttpOnly, gửi kèm `credentials: 'include'`), trừ `GET /health`, `GET /auth/status`, `POST /auth/login`, `POST /auth/setup`. 401 `UNAUTHENTICATED` = chưa đăng nhập/hết phiên; 403 `FORBIDDEN` kèm `missing: [quyền]` = thiếu quyền; 403 `PASSWORD_CHANGE_REQUIRED` = phải đổi mật khẩu tạm; 429 `ACCOUNT_LOCKED` = tạm khóa. Request ghi (POST/PUT/PATCH/DELETE) có header `Origin` không thuộc `CORS_ORIGIN` bị từ chối 403.
+
 Mã lỗi: 400 dữ liệu sai / xác nhận thiếu, 404 không tìm thấy, 409 xung đột (trùng, đang được tham chiếu), 413 file quá lớn, 503 document-processor không chạy.
 
 ## Health
@@ -184,6 +186,28 @@ API Key chỉ được gửi lên, **không bao giờ trả về**. AI chỉ đ�
 | GET | `/projects/:id/cad-analyses` | Danh sách kết quả (không kèm `result`, có `summary` và số dòng BOQ đã lấy) |
 | GET | `/projects/:id/cad-analyses/:aid` | Chi tiết + `boqLinks` (dòng BOQ lấy từ kết quả này) |
 | POST | `/projects/:id/cad-analyses/:aid/to-boq` | `{lines: [{kind: BLOCK_COUNT\|LAYER_LENGTH\|CLOSED_AREA, layer, block?, categoryId, itemType, name, unitName?, factor?, factorConfirmed, note?}], unitToMeter?, unitConfirmed}` → `{analysis, items}`. Khối lượng máy chủ tính từ kết quả đã lưu; dòng `sourceType DRAWING`, công thức `DRAWING`, `costSource NONE`, Nháp. 400: số liệu không có, trùng, nhóm không thuộc dự án, bằng 0, bản vẽ không ghi đơn vị mà chưa xác nhận hệ số |
+
+## Sprint 9 – Đăng nhập, người dùng, sao lưu
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/auth/status` | công khai | `{ setupRequired }` – true khi chưa ai có mật khẩu |
+| POST | `/auth/setup` | công khai | Tạo quản trị viên đầu tiên `{ fullName, email, password }` (409 nếu đã có); đặt cookie |
+| POST | `/auth/login` | công khai | `{ email, password }` → đặt cookie; sai → 401 cùng một thông báo; khóa → 429 |
+| GET | `/auth/me` | đăng nhập | Họ tên, email, vai trò, danh sách quyền, `mustChangePassword` |
+| POST | `/auth/logout` | đăng nhập | Thu hồi phiên hiện tại |
+| POST | `/auth/password` | đăng nhập | `{ currentPassword, newPassword }` – thu hồi các phiên khác |
+| GET | `/roles` | user.manage | Vai trò + quyền |
+| GET | `/users` | user.manage | Danh sách (không bao giờ trả mật khẩu/hash; có `hasPassword`) |
+| POST | `/users` | user.manage | `{ email, fullName, roleCodes[], password }` – mật khẩu tạm, buộc đổi |
+| PUT | `/users/:id` | user.manage | `{ fullName?, roleCodes?, isActive? }` – không tự ngừng / tự bỏ quyền quản trị; phải còn ≥ 1 quản trị viên |
+| POST | `/users/:id/reset-password` | user.manage | `{ password }` – mở khóa, thu hồi phiên, buộc đổi |
+| GET | `/backups` | backup.run | Cấu hình, lần tự động gần nhất, danh sách bản sao lưu (manifest) |
+| POST | `/backups` | backup.run | `{ note? }` – tạo bản sao lưu (503 nếu máy chủ thiếu pg_dump) |
+| POST | `/backups/:name/verify` | backup.run | Kiểm tra SHA-256, đọc thử database và file lưu trữ |
+| GET | `/backups/:name/files/:file` | backup.run | Tải `database.dump` / `storage.tar.gz` (header `X-Content-SHA256`) |
+| DELETE | `/backups/:name?confirm=true` | backup.run | Xóa bản sao lưu |
+
+Phục hồi không có API – dùng `node apps/api/dist/backup/cli.js restore <tên> --yes` khi đã dừng ứng dụng.
 
 ## Document processor (nội bộ, cổng 8001)
 - `POST /excel/rows` (multipart: file, sheet, start_row, end_row?, columns?) – trả `{rows: [{row, cells: {A: {v, t: n|s|b|d|e, f, err?, noCache?}}}]}`

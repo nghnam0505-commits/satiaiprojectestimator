@@ -1,6 +1,6 @@
 # Trạng thái dự án – SATI AI Project Estimator
 
-Cập nhật: 08/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 8 đã xong phần đọc bản vẽ CAD (chờ review PR)**
+Cập nhật: 10/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 9 đã xong đăng nhập, phân quyền, sao lưu/phục hồi (chờ review PR)**
 
 ## 1. Module đã hoàn thành (đã kiểm thử)
 
@@ -49,23 +49,25 @@ Cập nhật: 08/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Spri
 | Sprint 8 – Đọc bản vẽ DXF (Module 04) | document-processor (ezdxf, chạy cục bộ, không AI): đơn vị `$INSUNITS`, layer (số đối tượng, tắt/đóng băng), đếm block theo tên + layer, tổng chiều dài LINE/LWPOLYLINE/POLYLINE/ARC/SPLINE theo layer (cung trong polyline tính đúng), diện tích polyline kín, chữ TEXT/MTEXT, kích thước DIMENSION; file hỏng nhẹ được tự sửa khi đọc và báo số lỗi; cảnh báo: bản vẽ không ghi đơn vị, đường/chữ trong block không được cộng | 7 Python + e2e + UI |
 | Sprint 8 – Lưu kết quả & tạo BOQ từ bản vẽ | Mỗi lần phân tích lưu một bản ghi mới (CSDL chặn sửa/xóa); người dùng chọn số liệu (đếm block / chiều dài / diện tích) → dòng BOQ **nháp, không giá vốn**, công thức “Theo bản vẽ”; khối lượng do **máy chủ tính lại** từ kết quả đã lưu (không nhận số từ trình duyệt); hệ số chỉ áp dụng khi xác nhận; bản vẽ không ghi đơn vị → người dùng phải nhập và xác nhận hệ số đổi ra mét; nguồn ghi đủ file, phiên bản, layer/block, mã kết quả phân tích; hạng mục điện (bộ môn điện, tên/layer có điện) kèm ghi chú kỹ sư điện kiểm tra | 5 unit + 7 e2e + UI |
 | Sprint 8 – DWG | Đường chuyển DWG → DXF qua LibreDWG `dwg2dxf` hoặc ODA File Converter nếu máy chủ có cài; chưa có công cụ → báo rõ (503) và hướng dẫn lưu DXF | 2 Python (công cụ giả lập) + e2e |
+| Sprint 9 – Đăng nhập | Tạo quản trị viên lần đầu trên trang đăng nhập (chỉ khi chưa ai có mật khẩu); mật khẩu ≥ 10 ký tự có chữ và số, băm scrypt; cookie phiên HttpOnly, SameSite=Lax (Secure khi dùng HTTPS); phiên hết hạn khi không dùng 12 giờ, tối đa 7 ngày; khóa 15 phút sau 5 lần sai; cùng thông báo cho sai email/sai mật khẩu; đổi mật khẩu đăng xuất các phiên khác; chặn request ghi từ trang web lạ | 7 e2e + 4 unit + UI |
+| Sprint 9 – Phân quyền theo vai trò | 7 vai trò (Quản trị, Quản lý dự án, Kỹ sư kỹ thuật, Dự toán viên, Mua hàng, Kế toán, Chỉ xem) × 31 quyền; kiểm tra ở máy chủ cho mọi API (route chưa khai báo quyền bị từ chối); duyệt BOQ/phương án/dự toán, phát hành báo giá, cấu hình AI, sao lưu theo quyền riêng; người không có `cost.read` không thấy giá vốn/lợi nhuận kể cả trên Tổng quan; quản lý người dùng (mật khẩu tạm bắt buộc đổi, ngừng tài khoản thu hồi phiên, không tự bỏ quyền quản trị) | e2e + UI |
+| Sprint 9 – Sao lưu / phục hồi | Bản sao lưu = database (pg_dump) + toàn bộ file + manifest (SHA-256, số bản ghi, migration); tạo tay trên giao diện hoặc tự động theo giờ; kiểm tra toàn vẹn; phục hồi bằng dòng lệnh (kiểm tra trước, tự sao lưu dữ liệu hiện tại, một giao dịch, giữ file cũ, đối chiếu số bản ghi) | 4 e2e + UI + chạy thật |
 | Audit trail | Ghi before/after cho tạo/sửa/xóa/đổi trạng thái/tải tài liệu, xem trên trang dự án | Integration |
 
 ## 2. Module đang thực hiện
 
-Không có. Sprint 2–7 đã merge vào `main` (PR #1–#6). Sprint 8 phần bản vẽ CAD (nhánh `sprint-8-cad`) chờ review.
+Không có. Sprint 2–8 đã merge vào `main` (PR #1–#7). Sprint 9 (nhánh `sprint-9-auth`) chờ review.
 
 ## 3. Module chưa thực hiện
 
 | Module | Sprint dự kiến |
 |---|---|
 | Gợi ý khối lượng phụ tự động từ định mức (ống/m cáp, phụ kiện/thiết bị…) – hiện chọn định mức cho từng dòng | S5–S6 |
-| Đăng nhập, kiểm tra quyền backend (gồm quyền thêm/sửa/xóa/duyệt dòng BOQ theo vai trò), backup/restore, đóng gói cài đặt | S9 |
 | Xem bản vẽ CAD dạng hình (vẽ lại mặt bằng, bấm chọn đối tượng) – hiện xem dạng bảng số liệu | S9 trở đi |
 
 ## 4. Lỗi / hạn chế còn tồn tại
 
-1. **Chưa có đăng nhập** (giả định Phase 1 một người dùng). Giảm thiểu: mọi cổng chỉ bind `127.0.0.1`. Không được mở cổng ra mạng LAN trước Sprint 8.
+1. Đã có đăng nhập (S9). Các cổng vẫn chỉ bind `127.0.0.1`; muốn mở cho mạng LAN cần đổi cấu hình và nên dùng HTTPS (xem INSTALLATION_GUIDE.md). Vai trò là vai trò hệ thống cố định – chưa có giao diện tạo vai trò riêng; chưa có xác thực 2 lớp, chưa có “quên mật khẩu” qua email (quản trị viên đặt lại).
 2. Phân tích Excel chỉ hỗ trợ `.xlsx/.xlsm`; file `.xls` cũ cần lưu lại dạng `.xlsx`.
 4. Import: "Liên kết vật tư có sẵn" chỉ chọn được vật tư hệ thống tự tìm thấy (trùng mã/tên); chưa có ô tìm kiếm để chọn vật tư khác.
 5. Import: dòng có ĐVT khác ĐVT của vật tư liên kết sẽ không được ghi giá (báo rõ trong kết quả) – cần khai báo hệ số quy đổi (chưa có giao diện).
@@ -74,8 +76,8 @@ Không có. Sprint 2–7 đã merge vào `main` (PR #1–#6). Sprint 8 phần b�
 3. File Excel do thư viện (không phải Excel) tạo ra không có giá trị tính sẵn của công thức ⇒ hệ thống cảnh báo, cần mở và lưu bằng Excel trước khi import.
 4. Xử lý tài liệu đang đồng bộ (timeout 120 giây) – đủ cho Excel; cần hàng đợi job khi làm OCR/CAD (S6–S7).
 5. Tải xuống tài liệu gọi thẳng API ở `localhost:4000` – đúng cho Local PC; khi lên VPS cần reverse proxy cùng domain.
-6. Chưa có cơ chế sao lưu/phục hồi tự động (S8). Tạm thời: sao lưu volume PostgreSQL và thư mục `storage/` thủ công (xem INSTALLATION_GUIDE.md §6).
-7. BOQ – phân quyền: “thêm/sửa/xóa theo quyền” (17.3) mới có ở mức nghiệp vụ (dòng đã duyệt bị khóa, mở khóa phải có lý do); kiểm tra quyền theo vai trò cần đăng nhập (S8).
+6. Sao lưu lưu cùng máy chủ (`./backups`) – cần chép sang ổ/máy khác định kỳ. Phục hồi chỉ bằng dòng lệnh khi đã dừng ứng dụng (cố ý, tránh phục hồi nhầm từ giao diện). Bản sao lưu không mã hóa – chứa toàn bộ dữ liệu, cần giữ nơi an toàn. Phục hồi yêu cầu cùng phiên bản ứng dụng (manifest ghi danh sách migration).
+7. BOQ – phân quyền theo vai trò đã có (S9: `boq.write`, `boq.approve`). Giao diện chưa ẩn từng nút thao tác khi thiếu quyền – bấm sẽ nhận thông báo “không có quyền” từ máy chủ.
 8. BOQ – sửa nhanh: gõ quá nhanh liên tiếp trên CÙNG một dòng trước khi lần lưu trước xong có thể nhận thông báo “Dòng đã được sửa ở nơi khác” (do khóa chống ghi đè) – tải lại tự động, nhập lại ô đó.
 9. BOQ – dán từ Excel: số được hiểu theo kiểu Việt Nam (1.234,5). Số “1.100” được hiểu là một nghìn một trăm; bảng xem trước luôn hiển thị lại số đã hiểu để kiểm tra trước khi thêm.
 10. BOQ – mỗi dự án một bảng BOQ (nhiều phiên bản). Chưa có chuyển dòng giữa các nhóm bằng kéo-thả (dùng “Sửa đầy đủ” để đổi nhóm).
@@ -96,11 +98,12 @@ Không có. Sprint 2–7 đã merge vào `main` (PR #1–#6). Sprint 8 phần b�
 28. **DWG chưa đọc được trong môi trường này**: Ubuntu 24.04 không có gói LibreDWG, ODA File Converter là phần mềm độc quyền (cần đăng ký/kiểm tra license, không tự cài). Đường chuyển đổi đã viết và kiểm thử bằng công cụ giả lập; khi cài `dwg2dxf` hoặc `ODAFileConverter` lên máy chủ (hoặc đặt `SATI_DWG2DXF` / `SATI_ODA_CONVERTER`) thì tự bật – chưa kiểm thử với file DWG thật. Hiện tại: lưu bản vẽ thành DXF từ AutoCAD rồi tải lên.
 29. Bản vẽ CAD: chỉ đọc Model space (không đọc Paper space/layout); đường và chữ nằm trong block chỉ được đếm theo block, không cộng chiều dài; không đọc thuộc tính (ATTRIB) của block, HATCH, đối tượng proxy/AEC; chiều dài là chiều dài trên mặt bằng (chưa gồm đoạn đi đứng, hao hụt – dùng hệ số có xác nhận). Danh sách chữ tối đa 2.000, kích thước tối đa 1.000 mỗi bản vẽ.
 30. Bản vẽ CAD: phân tích đồng bộ (file lớn vài chục MB có thể mất vài chục giây, giới hạn 120 giây); chưa có hàng đợi.
+31. **Docker image API chưa build được trong môi trường phát triển**: mạng sandbox chặn kho Debian và PostgreSQL (PGDG) nên bước cài `postgresql-client-16` không chạy được ở đây. Dockerfile và compose đã kiểm tra cú pháp (`docker compose config`); cần build thử trên máy SatiGroup (`docker compose up -d --build`). Sao lưu/phục hồi đã kiểm thử bằng pg_dump/pg_restore 16 cài trực tiếp, kể cả phục hồi vào thư mục là điểm gắn (giống Docker volume).
 27. Docker image document-processor đã thêm Tesseract (`tesseract-ocr`, `tesseract-ocr-vie`) nhưng chưa build lại image trong môi trường này (đã kiểm thử bằng Tesseract 5.3.4 cài trực tiếp).
 
-## 5. Công việc tiếp theo (Sprint 9)
+## 5. Công việc tiếp theo (Sprint 10 – nghiệm thu Phase 1)
 
-1. Đăng nhập, phân quyền theo vai trò (duyệt phương án/BOQ/dự toán theo quyền), backup/restore, đóng gói cài đặt.
+1. Build và chạy Docker Compose trên máy SatiGroup; tạo quản trị viên, tài khoản cho từng người; thử sao lưu → phục hồi một lần.
 2. Kiểm tra AI với provider thật trên máy SatiGroup (Gemini/Groq/OpenAI/Ollama).
 3. Kiểm tra đọc DXF với bản vẽ thật của SatiGroup; quyết định công cụ DWG (ODA File Converter có license hay LibreDWG).
 
@@ -118,7 +121,7 @@ Không có. Sprint 2–7 đã merge vào `main` (PR #1–#6). Sprint 8 phần b�
 | 13 | Xuất Excel/Word/PDF | **Đạt** cho BOQ, dự toán nội bộ, báo giá, thuyết minh kỹ thuật, kế hoạch thi công |
 | 14–15 | AI Provider Manager, provider thật | **Đạt phần mềm** (S6, kiểm thử với máy chủ giả lập); chờ xác nhận với provider thật |
 | 16 | Quản lý file dự án | **Đạt** |
-| 17 | Backup/restore | Chưa |
+| 17 | Backup/restore | **Đạt** (S9 – kiểm thử phục hồi thật; Docker chưa build trong môi trường này) |
 | 18 | Hướng dẫn cài đặt | **Đạt** (bản Sprint 1) |
-| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S8 |
-| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S8 |
+| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S9 |
+| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S9 |

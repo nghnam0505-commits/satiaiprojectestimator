@@ -156,5 +156,19 @@ Lưu ý: file Excel chứa số (không phải công thức); dấu phân cách 
 
 Lưu ý: số liệu là số đo hình học trên mặt bằng – kiểm tra với bản vẽ gốc trước khi duyệt dòng BOQ.
 
+## 9h. Đăng nhập, người dùng, sao lưu (Sprint 9)
+**Lần đầu sử dụng**: mở http://localhost:3000 – trang đăng nhập hiện mục **Thiết lập lần đầu**. Nhập họ tên, email, mật khẩu (≥ 10 ký tự, có chữ và số) để tạo tài khoản **Quản trị hệ thống**. Bước này chỉ làm được một lần.
+
+**Đăng nhập**: email + mật khẩu. Nhập sai 5 lần liên tiếp → tài khoản tạm khóa 15 phút (quản trị viên có thể mở khóa bằng “Đặt lại mật khẩu”). Phiên tự hết hạn khi không dùng 12 giờ. Đăng xuất / đổi mật khẩu ở góc dưới thanh bên trái.
+
+**Người dùng & phân quyền** (chỉ quản trị viên): **Thêm người dùng** → họ tên, email, **mật khẩu tạm**, chọn vai trò. Gửi mật khẩu tạm cho người dùng; lần đăng nhập đầu họ phải đổi mật khẩu. **Sửa** để đổi vai trò hoặc ngừng tài khoản (người đó bị đăng xuất ngay). Bảng **Ma trận quyền** cho biết từng vai trò làm được gì. Vai trò chính:
+- Quản lý dự án: mọi việc nghiệp vụ, kể cả duyệt BOQ/phương án/dự toán và phát hành báo giá; không cấu hình hệ thống/AI, không quản lý người dùng, không sao lưu.
+- Dự toán viên: lập BOQ, dự toán, báo giá nháp; không duyệt.
+- Kỹ sư kỹ thuật: hồ sơ, BOQ, phương án thiết kế; không xem giá vốn/dự toán.
+- Mua hàng: vật tư, nhà cung cấp, báo giá NCC. Kế toán: xem dự toán, giá vốn, báo giá. Chỉ xem: dự án, khách hàng, hồ sơ, phương án (không thấy giá vốn).
+Thanh bên trái chỉ hiện các mục người dùng có quyền; mọi thao tác đều được máy chủ kiểm tra lại.
+
+**Sao lưu dữ liệu** (chỉ quản trị viên): nhập ghi chú (không bắt buộc) → **Sao lưu ngay**. Mỗi bản gồm database và toàn bộ file đã tải lên. **Kiểm tra** để xác nhận bản sao lưu còn nguyên vẹn; có thể tải 2 file về để cất ở ổ khác. Nên sao lưu trước các thao tác lớn (import bảng giá, xóa dữ liệu). Phục hồi do người quản trị máy chủ làm theo INSTALLATION_GUIDE.md.
+
 ## 10. Cài đặt hệ thống
 Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu. Nhập **thông tin doanh nghiệp** và logo (dùng cho file xuất). Khai báo **thuế suất VAT** (mã, tên, loại: có thuế suất / 0% / không chịu thuế). Thuế suất đã dùng trong dự toán không đổi được tỷ lệ – tạo mã mới và ngừng dùng mã cũ.

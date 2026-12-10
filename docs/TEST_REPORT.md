@@ -1,4 +1,32 @@
-# Báo cáo kiểm thử – Sprint 0 → 8
+# Báo cáo kiểm thử – Sprint 0 → 9
+
+## Sprint 9 – Đăng nhập, phân quyền, sao lưu/phục hồi, đóng gói (10/12/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ**. UI: `node apps/web/e2e/smoke.mjs` (bản build production) → **66/66 bước**, chạy 2 lần: lần 1 đi đường “tạo quản trị viên lần đầu”, lần 2 đi đường “đăng nhập (sai mật khẩu bị từ chối)”; không lỗi console.
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck (5 workspace) + Ruff | Đạt, 0 lỗi |
+| Unit – api (4 test mới `permissions.spec.ts`: **mọi route đều khai báo quyền hoặc công khai có chủ đích**, danh sách route công khai cố định, vai trò Chỉ xem không có quyền ghi/giá vốn, băm mật khẩu) | **58/58** |
+| Unit – shared-types / calculation-engine / web | **49/49** · **65/65** · **10/10** |
+| Integration – API + PostgreSQL thật (mọi spec cũ chạy qua đăng nhập) | **153/153** (7 test `auth.e2e-spec.ts`, 4 test `backup.e2e-spec.ts`) |
+| Document processor (Pytest) | **28/28** |
+| UI thao tác thực tế (Chrome headless) | **66/66 bước** (mới: chưa đăng nhập → chuyển trang đăng nhập; tạo quản trị/đăng nhập, cookie HttpOnly không đọc được bằng JavaScript; tạo người dùng Chỉ xem (kiểm tra lỗi nhập), đăng nhập → buộc đổi mật khẩu tạm → không thấy/không mở được trang quản trị; sao lưu → kiểm tra SHA-256 → xóa có xác nhận; đăng xuất → cookie cũ bị từ chối) |
+| Chạy thật công cụ dòng lệnh | `backup`, `list`, `verify`, `restore` không có `--yes` (từ chối), `restore --yes` trên database phát triển (tự sao lưu trước, số bản ghi khớp); phục hồi vào thư mục là điểm gắn tmpfs (giống Docker volume) → chuyển file cũ vào thư mục con, bản sao lưu sau đó không chứa thư mục này |
+| Docker | `docker compose config` hợp lệ; **build image API không chạy được trong môi trường này** (mạng chặn deb.debian.org và postgresql.org) – chưa kiểm thử image |
+
+### Đối chiếu yêu cầu Sprint 9
+
+| Yêu cầu | Kết quả |
+|---|---|
+| Không có API nghiệp vụ nào truy cập được khi chưa đăng nhập | Đạt – 401 cho mọi route trừ health/đăng nhập; test quét toàn bộ controller |
+| Mật khẩu / phiên an toàn | Đạt – scrypt; chỉ lưu SHA-256 mã phiên; cookie HttpOnly + SameSite=Lax; cùng thông báo cho sai email/sai mật khẩu (kèm thời gian xử lý tương đương); khóa sau 5 lần sai; chặn ghi từ Origin lạ |
+| Quyền kiểm tra ở backend | Đạt – Dự toán viên không duyệt BOQ/dự toán, không xóa dự án, không cấu hình AI; Chỉ xem không xem BOQ/giá vốn, Tổng quan không trả giá trị dự toán/giá vốn/lợi nhuận; Kỹ sư không xem dự toán |
+| Người thao tác thật được ghi nhận | Đạt – audit log ghi `user_id` người đăng nhập (trước đây là người dùng hệ thống) |
+| Không tự khóa hệ thống | Đạt – không tự ngừng/tự bỏ quyền quản trị; luôn còn ≥ 1 quản trị viên |
+| Sao lưu toàn vẹn | Đạt – SHA-256 từng file; sửa 1 byte → kiểm tra báo hỏng, phục hồi bị từ chối |
+| Phục hồi đúng dữ liệu | Đạt – phục hồi vào database riêng: số bản ghi 15 bảng khớp manifest, file khớp, trigger chỉ ghi thêm vẫn còn |
+| Xác nhận trước khi xóa / ghi đè | Đạt – xóa bản sao lưu cần `confirm=true` + hộp thoại; phục hồi cần `--yes`, script yêu cầu gõ “PHUC HOI”, luôn tự sao lưu dữ liệu hiện tại trước |
 
 ## Sprint 8 – Đọc bản vẽ CAD (DXF/DWG), tạo BOQ từ bản vẽ (08/12/2026)
 

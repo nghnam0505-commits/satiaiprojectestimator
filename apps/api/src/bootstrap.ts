@@ -12,7 +12,7 @@ export function configureApp(app: INestApplication) {
   const env = loadEnv();
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new AllExceptionsFilter());
-  app.enableCors({ origin: env.CORS_ORIGIN.split(',').map((s) => s.trim()), exposedHeaders: ['Content-Disposition', 'X-Content-SHA256'] });
+  app.enableCors({ origin: env.CORS_ORIGIN.split(',').map((s) => s.trim()), credentials: true, exposedHeaders: ['Content-Disposition', 'X-Content-SHA256'] });
   app.enableShutdownHooks();
   return app;
 }

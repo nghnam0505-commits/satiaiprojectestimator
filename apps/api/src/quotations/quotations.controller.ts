@@ -6,7 +6,9 @@ import {
 import { UuidPipe } from '../common/uuid.pipe';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { QuotationsService } from './quotations.service';
+import { Perm } from '../auth/decorators';
 
+@Perm('quotation.read', 'quotation.write')
 @Controller('quotations')
 export class QuotationsController {
   constructor(private readonly service: QuotationsService) {}
@@ -36,16 +38,19 @@ export class QuotationsController {
     return this.service.sync(id, body);
   }
 
+  @Perm('quotation.issue')
   @Post(':id/issue')
   issue(@Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(quotationIssueSchema)) body: { expectedVersion: number; note?: string | null }) {
     return this.service.issue(id, body);
   }
 
+  @Perm('quotation.issue')
   @Post(':id/revise')
   revise(@Param('id', UuidPipe) id: string) {
     return this.service.revise(id);
   }
 
+  @Perm('quotation.issue')
   @Post(':id/cancel')
   cancel(@Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(quotationCancelSchema)) body: { reason: string }) {
     return this.service.cancel(id, body.reason);
@@ -56,6 +61,7 @@ export class QuotationsController {
     return this.service.revision(id, no);
   }
 
+  @Perm('quotation.read')
   @Post(':id/export')
   export(@Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(exportRequestSchema)) body: ExportRequest) {
     return this.service.export(id, body.format, body.revisionNo);

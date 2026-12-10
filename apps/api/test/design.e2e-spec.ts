@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import request from 'supertest';
+import { authed } from './auth-helper';
 import { resetEnvCache } from '../src/config/env';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { startStub } = require('./ai-stub-server.js') as { startStub: (port?: number, key?: string) => Promise<Stub> };
@@ -31,7 +31,7 @@ describe('Sprint 7 – Đơn giá nhân công, phương án thiết kế, OCR', 
   let elecDisc: string;
   let netCat: string;
   let elecCat: string;
-  const http = () => request(app.getHttpServer());
+  const http = () => authed(app.getHttpServer());
   const base = () => `/api/projects/${projectId}`;
 
   beforeAll(async () => {

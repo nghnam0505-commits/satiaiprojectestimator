@@ -2,7 +2,9 @@ import { Controller, Get } from '@nestjs/common';
 import * as fs from 'node:fs/promises';
 import { PrismaService } from '../prisma/prisma.service';
 import { loadEnv } from '../config/env';
+import { Public } from '../auth/decorators';
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
