@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0] – 08/12/2026 – Sprint 8: Đọc bản vẽ CAD (DXF/DWG), tạo BOQ từ bản vẽ
+- DB (migration `sprint8_cad_analyses`): `cad_analyses` (file, phiên bản, định dạng, đơn vị, hệ số ra mét, kết quả JSON; trigger chỉ ghi thêm); `boq_item_sources.cad_analysis_id`.
+- Python: `POST /cad/dxf` (ezdxf 1.4.5 – đơn vị, layer, đếm block, chiều dài theo layer, diện tích polyline kín, chữ, kích thước, cảnh báo), `POST /cad/dwg` (chuyển qua LibreDWG `dwg2dxf` / ODA File Converter nếu có, không có → 503); health `dxf: true`, `dwg` theo công cụ có trên máy chủ.
+- API: `POST /projects/:id/documents/:docId/versions/:n/cad-analysis`, `GET /projects/:id/cad-analyses`, `GET /projects/:id/cad-analyses/:aid`, `POST /projects/:id/cad-analyses/:aid/to-boq` (khối lượng máy chủ tính lại, dòng nháp không giá, nguồn bản vẽ đầy đủ, cảnh báo kỹ sư điện).
+- Giao diện: trang “Phân tích bản vẽ CAD” của dự án (bản vẽ, kết quả đã phân tích, tab block / chiều dài / diện tích / chữ / kích thước / layer / đã đưa vào BOQ, hộp thoại đưa vào BOQ có xem trước, hệ số xác nhận, xác nhận đơn vị); nút “Phân tích” cho file DXF/DWG trong Hồ sơ và bản vẽ; nút “Bản vẽ CAD” trên trang dự án.
+- Kiểm thử: 178 unit, 142 integration, 28 Python, 60 bước UI.
+
 ## [0.7.0] – 07/12/2026 – Sprint 7: Phương án thiết kế, thuyết minh 11.1, kế hoạch thi công 11.5, đơn giá nhân công, OCR
 - DB (migration `sprint7_labor_rates`): `labor_rates` (mã + phiên bản, ĐVT, `rate Decimal(20,4)`, nguồn tham chiếu bắt buộc, hiệu lực, người xác nhận; trigger chặn sửa đơn giá/xóa; CHECK ≥ 0); `boq_items.labor_rate_id`, nguồn giá `LABOR_RATE`.
 - DB (migration `sprint7_design_options`): `design_options` (PA-NN, trạng thái AI_DRAFT/PENDING_REVIEW/APPROVED/REJECTED, phiên bản hiện tại/đã duyệt/đã chuyển BOQ, khóa lạc quan), `design_revisions` và `design_approvals` (trigger chỉ ghi thêm); `boq_items.source_type` thêm `DESIGN`; `export_logs.doc_type` thêm `TECHNICAL_PROPOSAL`, `CONSTRUCTION_PLAN`.

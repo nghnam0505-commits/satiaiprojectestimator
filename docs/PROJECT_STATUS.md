@@ -1,6 +1,6 @@
 # Trạng thái dự án – SATI AI Project Estimator
 
-Cập nhật: 07/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 7 đã xong (chờ review PR)**
+Cập nhật: 08/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 8 đã xong phần đọc bản vẽ CAD (chờ review PR)**
 
 ## 1. Module đã hoàn thành (đã kiểm thử)
 
@@ -46,19 +46,22 @@ Cập nhật: 07/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Spri
 | Sprint 7 – Phương án thiết kế (Module 05) | Phương án theo bộ môn, mã PA-NN; AI soạn nháp khi người dùng bấm (gửi kèm PDF chữ / ảnh trang / OCR, xác nhận tài liệu mật); nội dung: tóm tắt, yêu cầu, giải pháp, thiết bị/vật tư chính (không giá, khối lượng chỉ khi có cơ sở), tiêu chuẩn (chưa chắc → Chưa xác minh), biện pháp thi công, tiến độ, rủi ro, nội dung kỹ sư phải kiểm tra; **nội dung điện luôn được gắn cờ kỹ sư kiểm tra**; mỗi lần sửa là phiên bản mới (CSDL chặn sửa/xóa); AI Draft → gửi duyệt → duyệt/không duyệt (ghi tên người thật, không duyệt phải có lý do); chuyển sang BOQ chỉ từ phiên bản đã duyệt mới nhất, đúng bộ môn, 1 lần/phiên bản, trong 1 giao dịch, không giá vốn | 8 unit + 11 e2e + UI |
 | Sprint 7 – Thuyết minh kỹ thuật (11.1), kế hoạch thi công (11.5) | 11.1 theo từng phương án/phiên bản (chưa duyệt → đóng dấu BẢN NHÁP); 11.5 gộp các phương án đã duyệt (bảng tiến độ, biện pháp, rủi ro, nội dung kỹ sư kiểm tra); XLSX/DOCX/PDF, không có giá, ghi nguồn từng nội dung | 4 unit + e2e + UI |
 | Sprint 7 – OCR | Tesseract 5 (tiếng Việt + Anh) chạy cục bộ trong document-processor: OCR trang PDF scan (≤ 10 trang/lần, 200 dpi) và ảnh JPG/PNG, kèm độ tin cậy; Trợ lý AI và AI soạn phương án có chế độ gửi “OCR (bản scan)” – không cần model đọc ảnh, ghi rõ “chữ OCR – có thể sai” | 5 Python + 2 e2e + UI |
+| Sprint 8 – Đọc bản vẽ DXF (Module 04) | document-processor (ezdxf, chạy cục bộ, không AI): đơn vị `$INSUNITS`, layer (số đối tượng, tắt/đóng băng), đếm block theo tên + layer, tổng chiều dài LINE/LWPOLYLINE/POLYLINE/ARC/SPLINE theo layer (cung trong polyline tính đúng), diện tích polyline kín, chữ TEXT/MTEXT, kích thước DIMENSION; file hỏng nhẹ được tự sửa khi đọc và báo số lỗi; cảnh báo: bản vẽ không ghi đơn vị, đường/chữ trong block không được cộng | 7 Python + e2e + UI |
+| Sprint 8 – Lưu kết quả & tạo BOQ từ bản vẽ | Mỗi lần phân tích lưu một bản ghi mới (CSDL chặn sửa/xóa); người dùng chọn số liệu (đếm block / chiều dài / diện tích) → dòng BOQ **nháp, không giá vốn**, công thức “Theo bản vẽ”; khối lượng do **máy chủ tính lại** từ kết quả đã lưu (không nhận số từ trình duyệt); hệ số chỉ áp dụng khi xác nhận; bản vẽ không ghi đơn vị → người dùng phải nhập và xác nhận hệ số đổi ra mét; nguồn ghi đủ file, phiên bản, layer/block, mã kết quả phân tích; hạng mục điện (bộ môn điện, tên/layer có điện) kèm ghi chú kỹ sư điện kiểm tra | 5 unit + 7 e2e + UI |
+| Sprint 8 – DWG | Đường chuyển DWG → DXF qua LibreDWG `dwg2dxf` hoặc ODA File Converter nếu máy chủ có cài; chưa có công cụ → báo rõ (503) và hướng dẫn lưu DXF | 2 Python (công cụ giả lập) + e2e |
 | Audit trail | Ghi before/after cho tạo/sửa/xóa/đổi trạng thái/tải tài liệu, xem trên trang dự án | Integration |
 
 ## 2. Module đang thực hiện
 
-Không có. Sprint 2–6 đã merge vào `main` (PR #1–#5). Sprint 7 (nhánh `sprint-7-design`) chờ review.
+Không có. Sprint 2–7 đã merge vào `main` (PR #1–#6). Sprint 8 phần bản vẽ CAD (nhánh `sprint-8-cad`) chờ review.
 
 ## 3. Module chưa thực hiện
 
 | Module | Sprint dự kiến |
 |---|---|
 | Gợi ý khối lượng phụ tự động từ định mức (ống/m cáp, phụ kiện/thiết bị…) – hiện chọn định mức cho từng dòng | S5–S6 |
-| Module 04 – DXF/DWG (layer, block, đo đếm từ bản vẽ CAD) | S8 |
-| Đăng nhập, kiểm tra quyền backend (gồm quyền thêm/sửa/xóa/duyệt dòng BOQ theo vai trò), backup/restore, đóng gói cài đặt | S8 |
+| Đăng nhập, kiểm tra quyền backend (gồm quyền thêm/sửa/xóa/duyệt dòng BOQ theo vai trò), backup/restore, đóng gói cài đặt | S9 |
+| Xem bản vẽ CAD dạng hình (vẽ lại mặt bằng, bấm chọn đối tượng) – hiện xem dạng bảng số liệu | S9 trở đi |
 
 ## 4. Lỗi / hạn chế còn tồn tại
 
@@ -90,13 +93,16 @@ Không có. Sprint 2–6 đã merge vào `main` (PR #1–#5). Sprint 7 (nhánh `
 24. OCR: độ chính xác phụ thuộc chất lượng bản scan (nên ≥ 200 dpi, chữ in); chữ viết tay, ký hiệu bản vẽ, bảng nhiều cột thường bị sai/xáo trộn. Kết quả luôn kèm độ tin cậy và nhãn “cần kiểm tra”. OCR chạy đồng bộ (≈ 2–5 giây/trang) – tối đa 10 trang mỗi lần.
 25. Phương án thiết kế: bộ môn “Điện” và “M&E/ELV” luôn có dòng “kỹ sư phải kiểm tra”; bộ môn khác được gắn khi nội dung có từ khóa điện (CB, sụt áp, kW, tiếp địa…) – nhận diện theo từ khóa nên có thể gắn thừa (an toàn), hiếm khi sót nếu nội dung viết đúng thuật ngữ.
 26. Phương án thiết kế: AI chỉ soạn phương án mới; chưa có “AI sửa lại phương án đang có” (người dùng sửa trực tiếp, tạo phiên bản mới). Kế hoạch thi công gộp tiến độ theo thứ tự phương án, chưa có sơ đồ Gantt/phụ thuộc giữa các giai đoạn.
+28. **DWG chưa đọc được trong môi trường này**: Ubuntu 24.04 không có gói LibreDWG, ODA File Converter là phần mềm độc quyền (cần đăng ký/kiểm tra license, không tự cài). Đường chuyển đổi đã viết và kiểm thử bằng công cụ giả lập; khi cài `dwg2dxf` hoặc `ODAFileConverter` lên máy chủ (hoặc đặt `SATI_DWG2DXF` / `SATI_ODA_CONVERTER`) thì tự bật – chưa kiểm thử với file DWG thật. Hiện tại: lưu bản vẽ thành DXF từ AutoCAD rồi tải lên.
+29. Bản vẽ CAD: chỉ đọc Model space (không đọc Paper space/layout); đường và chữ nằm trong block chỉ được đếm theo block, không cộng chiều dài; không đọc thuộc tính (ATTRIB) của block, HATCH, đối tượng proxy/AEC; chiều dài là chiều dài trên mặt bằng (chưa gồm đoạn đi đứng, hao hụt – dùng hệ số có xác nhận). Danh sách chữ tối đa 2.000, kích thước tối đa 1.000 mỗi bản vẽ.
+30. Bản vẽ CAD: phân tích đồng bộ (file lớn vài chục MB có thể mất vài chục giây, giới hạn 120 giây); chưa có hàng đợi.
 27. Docker image document-processor đã thêm Tesseract (`tesseract-ocr`, `tesseract-ocr-vie`) nhưng chưa build lại image trong môi trường này (đã kiểm thử bằng Tesseract 5.3.4 cài trực tiếp).
 
-## 5. Công việc tiếp theo (Sprint 8)
+## 5. Công việc tiếp theo (Sprint 9)
 
-1. Kiểm tra AI với provider thật trên máy SatiGroup (Gemini/Groq/OpenAI/Ollama) – gồm AI soạn phương án thiết kế.
-2. Đăng nhập, phân quyền theo vai trò (duyệt phương án/BOQ/dự toán theo quyền), backup/restore, đóng gói cài đặt.
-3. DXF (ezdxf) – layer, block, đo đếm; DWG qua ODA File Converter (cần kiểm tra license).
+1. Đăng nhập, phân quyền theo vai trò (duyệt phương án/BOQ/dự toán theo quyền), backup/restore, đóng gói cài đặt.
+2. Kiểm tra AI với provider thật trên máy SatiGroup (Gemini/Groq/OpenAI/Ollama).
+3. Kiểm tra đọc DXF với bản vẽ thật của SatiGroup; quyết định công cụ DWG (ODA File Converter có license hay LibreDWG).
 
 ## 6. Tiêu chí nghiệm thu Phase 1 chưa đạt (Phần 21)
 
@@ -114,5 +120,5 @@ Không có. Sprint 2–6 đã merge vào `main` (PR #1–#5). Sprint 7 (nhánh `
 | 16 | Quản lý file dự án | **Đạt** |
 | 17 | Backup/restore | Chưa |
 | 18 | Hướng dẫn cài đặt | **Đạt** (bản Sprint 1) |
-| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S7 |
-| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S7 |
+| 19 | Kiểm thử nghiệp vụ trọng yếu | Đạt cho phạm vi S0–S8 |
+| 20 | Không lỗi nghiêm trọng | Chưa phát hiện lỗi nghiêm trọng trong phạm vi S0–S8 |

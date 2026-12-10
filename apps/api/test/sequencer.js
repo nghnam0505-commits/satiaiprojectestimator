@@ -3,7 +3,7 @@
  * Chạy theo thứ tự sprint để dữ liệu của sprint sau không ảnh hưởng giả định của sprint trước
  * (vd. Sprint 2 kiểm tra import tạo vật tư MỚI; Sprint 3 import lại cùng file).
  */
-const ORDER = ['app', 'materials', 'boq', 'estimate', 'quotation', 'ai', 'design'];
+const ORDER = ['app', 'materials', 'boq', 'estimate', 'quotation', 'ai', 'design', 'cad'];
 const rank = (p) => {
   const name = require('node:path').basename(p).replace('.e2e-spec.ts', '');
   const i = ORDER.indexOf(name);

@@ -118,6 +118,11 @@ export const ELECTRICAL_CHECK_TEXT =
 export const ELECTRICAL_CHECK_SOURCE = 'Quy tắc hệ thống';
 const ELEC_RE = /điện|dây dẫn|aptomat|át[ -]?tô[ -]?mát|\b(M?CCB|MCB|ACB|RCBO|RCCB|ELCB|CB)\b|tiếp địa|nối đất|sụt áp|công suất|dòng điện|tủ phân phối|\b\d+\s?(kVA|kW|A|V)\b/i;
 
+/** Chữ có nội dung điện (công suất, dòng, dây/cáp điện, CB, tiếp địa...)? */
+export function textLooksElectrical(text: string): boolean {
+  return ELEC_RE.test(text);
+}
+
 export function isElectricalDiscipline(d: { code: string; name: string }): boolean {
   return d.code === 'ELECTRICAL' || d.code === 'MEP_ELV' || /điện/i.test(d.name);
 }

@@ -333,3 +333,20 @@ export interface DesignOptionSummary {
 export interface DesignOption extends DesignOptionSummary { revisions: DesignRevision[]; approvals: DesignApproval[] }
 export interface OcrPage { page: number; text: string; chars: number; words: number; low_confidence_words: number; mean_confidence: number | null; lang: string }
 export interface OcrResponse { version: { versionNo: number; originalFileName: string }; data: { page_count: number; pages: OcrPage[]; low_confidence_threshold: number } }
+
+// ───────── Sprint 8: bản vẽ CAD ─────────
+export interface CadSummary {
+  layers: number; blocks: number; blockTypes: number; lengthLayers: number; areaLayers: number; texts: number; dimensions: number;
+  warnings: number; units: string | null; convertedFrom: string | null;
+}
+export interface CadAnalysisListItem {
+  id: string; projectId: string; documentId: string; documentVersionNo: number; fileName: string; sourceFormat: string;
+  unitName: string | null; toMeter: string | null; createdAt: string; documentTitle: string; summary: CadSummary; boqLinks: number;
+}
+export interface CadBoqLink {
+  reference: string | null; layer: string | null; createdAt: string;
+  item: { id: string; code: string; name: string; quantity: string | null; unitName: string | null; status: 'DRAFT' | 'APPROVED'; deletedAt: string | null };
+}
+export interface CadAnalysis extends Omit<CadAnalysisListItem, 'summary' | 'boqLinks'> {
+  result: import('@sati/shared-types').CadResult; documentDeleted: boolean; boqLinks: CadBoqLink[];
+}

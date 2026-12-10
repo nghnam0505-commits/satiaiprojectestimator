@@ -72,7 +72,20 @@ Kết quả với file mẫu SatiGroup (sheet `21.10`): đọc > 50 hạng mục
 - Khi gửi cho AI ở chế độ OCR: chữ được ghi rõ “OCR, độ tin cậy …%, cần kiểm tra”; ghi chú tài liệu liệt kê trang có độ tin cậy thấp. AI soạn phương án vẫn được đánh dấu nguồn “Lấy từ hồ sơ” nhưng người dùng phải đối chiếu bản gốc.
 - Giới hạn: chữ viết tay, ký hiệu/kích thước trên bản vẽ, bảng nhiều cột thường sai hoặc xáo trộn; chưa nhận dạng bảng có cấu trúc.
 
+## 5c. Bản vẽ CAD (Sprint 8)
+
+- `POST /cad/dxf` (ezdxf 1.4.5, đọc bằng `recover` – file hỏng nhẹ được tự sửa và báo số lỗi còn lại). Chỉ đọc **Model space**:
+  - đơn vị theo `$INSUNITS` (inch, foot, mm, cm, dm, m, km); 0/không ghi → không đổi ra mét, cảnh báo;
+  - layer: tên, màu, tắt/đóng băng, số đối tượng;
+  - block: đếm INSERT theo (tên block, layer);
+  - chiều dài theo layer: LINE, ARC, LWPOLYLINE/POLYLINE 2D-3D (cung bulge tính đúng), SPLINE (xấp xỉ sai số 0,01 đơn vị); polyline kín tính cả cạnh đóng;
+  - diện tích polyline kín theo layer (xấp xỉ cung);
+  - chữ TEXT/MTEXT (bỏ mã định dạng), kích thước DIMENSION (số đo + chữ ghi đè).
+- Không đọc: Paper space, đường/chữ bên trong block (chỉ đếm block), ATTRIB, HATCH, đối tượng proxy/AEC, lưới/mặt.
+- `POST /cad/dwg`: chuyển DWG → DXF bằng LibreDWG `dwg2dxf` hoặc ODA File Converter **nếu máy chủ có** (tự tìm trong PATH hoặc biến `SATI_DWG2DXF`, `SATI_ODA_CONVERTER`), rồi phân tích như DXF. Không có công cụ → 503. Ubuntu 24.04 không có gói LibreDWG; ODA File Converter miễn phí nhưng độc quyền (cần đăng ký và kiểm tra điều khoản) – hệ thống không tự cài.
+- API lưu kết quả vào `cad_analyses` (chỉ ghi thêm); dòng BOQ lấy từ bản vẽ ghi nguồn vào `boq_item_sources` (file, phiên bản, layer, block, mã kết quả).
+
 ## 4. Kế hoạch
 - S2: import có mapping, dùng báo cáo này làm bước 1.
 - S6: PDF (pdfplumber/PyMuPDF: văn bản, bảng, render trang), ảnh → AI vision (chỉ khi người dùng bấm phân tích, cảnh báo tài liệu mật).
-- S7: OCR PDF scan/ảnh (đã làm, §5b). S8: DXF (layer, block, polyline, line, text, dimension, đơn vị `$INSUNITS`), DWG → DXF qua ODA; mọi dữ liệu trích xuất lưu `extraction_sources` (file, phiên bản, trang/sheet/layer, vị trí, phương pháp, độ tin cậy, trạng thái xác minh).
+- S7: OCR PDF scan/ảnh (đã làm, §5b). S8: DXF (đã làm, §5c), DWG qua công cụ chuyển đổi khi máy chủ có. Sau: xem bản vẽ dạng hình, chọn đối tượng trên hình; mọi dữ liệu trích xuất lưu `extraction_sources` (file, phiên bản, trang/sheet/layer, vị trí, phương pháp, độ tin cậy, trạng thái xác minh).

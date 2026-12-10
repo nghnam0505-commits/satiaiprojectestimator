@@ -127,6 +127,13 @@ Thông tin doanh nghiệp lưu ở `system_settings` khóa `company` và `compan
 | `design_revisions` | Nội dung từng phiên bản | `content` JSON (tóm tắt, yêu cầu, giải pháp, hạng mục không giá, tiêu chuẩn, biện pháp, tiến độ, rủi ro, nội dung kỹ sư kiểm tra – mỗi ý có nguồn), `source` AI/USER, provider/model/`usage_log_id`, `attachments` JSON; **trigger append-only** |
 | `design_approvals` | Gửi duyệt / duyệt / không duyệt / chuyển BOQ | `revision_no`, `action`, `approver_name` (người thật), `note`; **trigger append-only** |
 
+## 2h. Bảng Sprint 8 (migration `sprint8_cad_analyses`)
+
+| Bảng | Mục đích | Ghi chú |
+|---|---|---|
+| `cad_analyses` | Kết quả phân tích một phiên bản bản vẽ DXF/DWG | `project_id`, `document_id`, `document_version_no` (CHECK ≥ 1), `file_name`, `source_format` (DXF/DWG), `unit_name`, `to_meter Decimal(18,9)` (null = bản vẽ không ghi đơn vị; CHECK > 0), `result` JSON (layer, block, chiều dài, diện tích, chữ, kích thước, cảnh báo); **trigger append-only** – phân tích lại tạo bản ghi mới |
+| `boq_item_sources.cad_analysis_id` | Dòng BOQ lấy khối lượng từ kết quả phân tích nào | FK RESTRICT; cùng với `document_id`, `document_version_no`, `file_name`, `layer`, `reference` (block/layer) |
+
 ## 3. Thiết kế các nhóm bảng cho sprint sau
 
 Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).

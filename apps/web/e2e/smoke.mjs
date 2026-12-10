@@ -1,5 +1,5 @@
 /**
- * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 → Sprint 7.
+ * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 → Sprint 8.
  * Yêu cầu: API (4000), Web (3000) đang chạy, có Chrome/Chromium.
  * Sprint 6 cần máy chủ AI GIẢ LẬP: node ../api/test/ai-stub-server.js 18766 (AI_STUB_URL, mặc định http://127.0.0.1:18766)
  * và API có APP_ENCRYPTION_KEY. Bước AI tự trả cấu hình Groq/định tuyến về trạng thái ban đầu sau khi chạy.
@@ -855,6 +855,61 @@ try {
       await call('PUT', '/ai/providers/GROQ', { ...aiRestore.groq, enabled: false }).catch(() => {});
     }
   }
+
+  let cadProjectId;
+  await step('Bản vẽ CAD: tải DXF, phân tích trên máy chủ (block, chiều dài, diện tích, chữ)', async () => {
+    const p = await call('POST', '/projects', { name: `[KIỂM THỬ] Bản vẽ CAD ${stamp}`, scopeOfWork: 'Điện, mạng theo bản vẽ DXF' });
+    cadProjectId = p.id;
+    await call('POST', `/projects/${p.id}/boq`, {});
+    const ds = await call('GET', '/disciplines');
+    await call('POST', `/projects/${p.id}/boq/categories`, { disciplineId: ds.find((d) => d.code === 'ELECTRICAL').id, name: 'Điện (bản vẽ)' });
+    await call('POST', `/projects/${p.id}/boq/categories`, { disciplineId: ds.find((d) => d.code === 'NETWORK_IT').id, name: 'Mạng (bản vẽ)' });
+    await page.goto(`${BASE}/projects/${p.id}`);
+    const dxf = readFileSync(new URL('../../api/test/fixtures/cad_sample.dxf', import.meta.url));
+    await page.locator('select').first().selectOption('DRAWING');
+    await page.locator('input[type="file"]').first().setInputFiles({ name: `Mặt bằng điện ${stamp}.dxf`, mimeType: 'application/dxf', buffer: dxf });
+    await page.getByText(`Đã tải lên “Mặt bằng điện ${stamp}.dxf”.`).waitFor();
+    await page.getByRole('link', { name: 'Phân tích', exact: true }).click();
+    await page.getByRole('heading', { name: 'Phân tích bản vẽ CAD' }).waitFor();
+    await page.getByRole('button', { name: new RegExp(`Phân tích Mặt bằng điện ${stamp}`) }).click();
+    await page.getByText('Đơn vị: mm').waitFor();
+    await page.getByRole('cell', { name: 'O_CAM', exact: true }).waitFor();
+    await page.getByTestId('cad-warnings').getByText(/BÊN TRONG block/).waitFor();
+    await page.getByRole('tab', { name: /^Diện tích/ }).click();
+    await page.getByRole('cell', { name: '20', exact: true }).waitFor();
+    await page.getByRole('tab', { name: /^Chữ/ }).click();
+    await page.getByRole('cell', { name: 'PHÒNG KHÁCH' }).waitFor();
+    await page.screenshot({ path: join(shots, '22-ban-ve-cad.png'), fullPage: true });
+  });
+
+  await step('Bản vẽ CAD: chọn số liệu → dòng BOQ nháp (máy chủ tính khối lượng, ghi nguồn, cảnh báo điện)', async () => {
+    await page.getByRole('tab', { name: /^Đếm block/ }).click();
+    await page.getByLabel('Chọn Block "O_CAM" · layer E_DIEN').check();
+    await page.getByRole('tab', { name: /^Chiều dài/ }).click();
+    await page.getByLabel('Chọn Chiều dài · layer TUONG').check();
+    await page.getByRole('button', { name: /Đưa 2 số liệu vào BOQ/ }).click();
+    const dlg = page.getByRole('dialog', { name: 'Đưa số liệu bản vẽ vào BOQ' });
+    await dlg.getByLabel('Tên hạng mục 1').fill('Ổ cắm đôi 3 chấu');
+    await selectByText(dlg.getByLabel('Nhóm 1'), 'Điện (bản vẽ)');
+    await dlg.getByLabel('Tên hạng mục 2').fill('Ống luồn dây mạng');
+    await selectByText(dlg.getByLabel('Nhóm 2'), 'Mạng (bản vẽ)');
+    await dlg.getByLabel('Hệ số 2').fill('1,1');
+    await dlg.getByRole('checkbox', { name: 'xác nhận' }).nth(1).check();
+    await dlg.getByRole('cell', { name: '7,7 m', exact: true }).waitFor();
+    await page.screenshot({ path: join(shots, '23-ban-ve-sang-boq.png'), fullPage: true });
+    await dlg.getByRole('button', { name: /Tạo 2 dòng BOQ/ }).click();
+    await dlg.waitFor({ state: 'detached' });
+    await page.getByText('Đã tạo 2 dòng BOQ').waitFor();
+    await page.getByRole('cell', { name: 'Ổ cắm đôi 3 chấu' }).waitFor();
+    const boq = await call('GET', `/projects/${cadProjectId}/boq`);
+    const socket = boq.items.find((i) => i.name === 'Ổ cắm đôi 3 chấu');
+    const conduit = boq.items.find((i) => i.name === 'Ống luồn dây mạng');
+    if (Number(socket.quantity) !== 3 || Number(conduit.quantity) !== 7.7) throw new Error(`Khối lượng sai: ${socket.quantity} / ${conduit.quantity}`);
+    if (socket.status !== 'DRAFT' || socket.unitCost !== null || socket.sourceType !== 'DRAWING') throw new Error('Dòng BOQ phải là nháp, không giá, nguồn bản vẽ');
+    if (!/Kỹ sư điện phải tính toán/.test(socket.note)) throw new Error('Thiếu cảnh báo kỹ sư điện');
+    await page.goto(`${BASE}/projects/${cadProjectId}/boq`);
+    await page.getByRole('row', { name: /Ống luồn dây mạng/ }).getByText('7,7', { exact: true }).waitFor();
+  });
 
   await step('Sidebar: mọi module đã triển khai, mở được Phương án thiết kế / Đơn giá nhân công', async () => {
     await page.goto(`${BASE}/`);

@@ -12,10 +12,12 @@ import { CurrentUserService } from '../common/current-user.service';
 type Tx = Prisma.TransactionClient;
 /** Nguồn gốc dòng BOQ được người dùng duyệt từ AI / phương án thiết kế */
 export interface ItemOrigin {
-  sourceType: 'AI_SUGGESTION' | 'DESIGN';
+  sourceType: 'AI_SUGGESTION' | 'DESIGN' | 'DRAWING';
   reference: string;
   method: string;
   note: string | null;
+  /** Chi tiết nguồn bản vẽ (Sprint 8) – file, phiên bản, layer, kết quả phân tích CAD */
+  drawing?: { documentId: string; documentVersionNo: number; fileName: string; layer: string | null; cadAnalysisId: string };
   afterCreate: (tx: Tx, itemIds: string[], userId: string | null) => Promise<void>;
 }
 const LOCKED = 'Dòng đã duyệt bị khóa – cần mở khóa (có lý do) trước khi sửa hoặc xóa';
@@ -170,12 +172,12 @@ export class BoqService {
   }
 
   /** Tạo nhiều dòng trong MỘT giao dịch (chuyển phương án thiết kế sang BOQ) – lỗi một dòng thì không dòng nào được tạo. */
-  async createItemsBatch(projectId: string, inputs: { input: BoqItemInput; note: string | null }[], origin: ItemOrigin) {
+  async createItemsBatch(projectId: string, inputs: { input: BoqItemInput; note: string | null; reference?: string; drawing?: ItemOrigin['drawing'] }[], origin: ItemOrigin) {
     const sheet = await this.sheetByProject(projectId);
     const userId = await this.currentUser.getId();
     return this.prisma.$transaction(async (tx) => {
       const items: BoqItem[] = [];
-      for (const { input, note } of inputs) items.push(await this.insertItem(tx, sheet.id, input, userId, { ...origin, note }));
+      for (const { input, note, reference, drawing } of inputs) items.push(await this.insertItem(tx, sheet.id, input, userId, { ...origin, note, reference: reference ?? origin.reference, drawing: drawing ?? origin.drawing }));
       await origin.afterCreate(tx, items.map((i) => i.id), userId);
       await this.touch(tx, sheet.id, userId);
       return items;
@@ -189,11 +191,18 @@ export class BoqService {
     const item = await tx.boqItem.create({
       data: { ...data, sheetId, code, sourceType: origin ? origin.sourceType : input.formulaType === 'DRAWING' ? 'DRAWING' : 'MANUAL', sortOrder: await this.nextSort(tx, input.categoryId), createdBy: userId, updatedBy: userId },
     });
-    if (input.formulaType === 'DRAWING') {
+    if (input.formulaType === 'DRAWING' && !origin?.drawing) {
       await tx.boqItemSource.create({ data: { itemId: item.id, sourceType: 'DRAWING', reference: input.drawingRef, method: 'Người dùng đo/đếm trên bản vẽ', verificationStatus: 'USER_ENTERED', createdBy: userId } });
     }
     if (origin) {
-      await tx.boqItemSource.create({ data: { itemId: item.id, sourceType: origin.sourceType, reference: origin.reference.slice(0, 255), method: origin.method, verificationStatus: 'USER_CONFIRMED', note: origin.note?.slice(0, 1000) ?? null, createdBy: userId } });
+      const d = origin.drawing;
+      await tx.boqItemSource.create({
+        data: {
+          itemId: item.id, sourceType: origin.sourceType, reference: origin.reference.slice(0, 255), method: origin.method, verificationStatus: 'USER_CONFIRMED',
+          note: origin.note?.slice(0, 1000) ?? null, createdBy: userId,
+          ...(d ? { documentId: d.documentId, documentVersionNo: d.documentVersionNo, fileName: d.fileName.slice(0, 255), layer: d.layer?.slice(0, 100) ?? null, cadAnalysisId: d.cadAnalysisId } : {}),
+        },
+      });
     }
     await this.audit.log({ entityType: 'boq_item', entityId: item.id, action: 'CREATE', after: item, userId }, tx);
     return item;
