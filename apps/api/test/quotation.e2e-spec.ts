@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import request from 'supertest';
+import { authed } from './auth-helper';
 import { resetEnvCache } from '../src/config/env';
 
 /**
@@ -101,7 +102,7 @@ describe('SATI API – Sprint 5: xuất file, báo giá khách hàng (PostgreSQL
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  const http = () => request(app.getHttpServer());
+  const http = () => authed(app.getHttpServer());
   /** PUT báo giá gửi cả biểu mẫu (giống giao diện). */
   type Q = Record<string, unknown> & { version: number };
   const form = (q: Q, patch: Record<string, unknown>) => ({

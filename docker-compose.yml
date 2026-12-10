@@ -1,7 +1,9 @@
 # SATI AI Project Estimator – triển khai Local PC (Docker Desktop)
 # Khởi động:  docker compose up -d --build
-# Truy cập:   http://localhost:3000
-# Mọi cổng chỉ mở trên 127.0.0.1 (máy local) vì Phase 1 chưa có đăng nhập.
+# Truy cập:   http://localhost:3000  (lần đầu: tạo tài khoản quản trị trên trang đăng nhập)
+# Từ Sprint 9 có đăng nhập + phân quyền. Các cổng vẫn chỉ mở trên 127.0.0.1; muốn cho máy khác trong mạng LAN
+# truy cập cần sửa ports, CORS_ORIGIN, NEXT_PUBLIC_API_URL và nên dùng HTTPS (COOKIE_SECURE=true) – xem INSTALLATION_GUIDE.md.
+# Sao lưu: thư mục ./backups (tự động mỗi BACKUP_INTERVAL_HOURS giờ). Phục hồi: xem scripts/restore.sh / INSTALLATION_GUIDE.md.
 name: sati-estimator
 
 services:
@@ -46,8 +48,18 @@ services:
       # Sprint 6 – khóa mã hóa API Key AI (bắt buộc để lưu key) và thời gian chờ gọi AI
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
       AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-120000}
+      # Sprint 9 – phiên đăng nhập, khóa tài khoản, sao lưu
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-12}
+      SESSION_MAX_DAYS: ${SESSION_MAX_DAYS:-7}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_LOCK_MINUTES: ${LOGIN_LOCK_MINUTES:-15}
+      BACKUP_ROOT: /data/backups
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
     volumes:
       - ./storage:/data/storage
+      - ./backups:/data/backups
     ports:
       - "127.0.0.1:4000:4000"
 

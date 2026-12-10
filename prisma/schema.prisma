@@ -22,17 +22,43 @@ model User {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique @db.VarChar(150)
   fullName     String    @map("full_name") @db.VarChar(150)
-  /// Hash Argon2id/bcrypt – không bao giờ lưu mật khẩu thô. Null = chưa kích hoạt đăng nhập.
-  passwordHash String?   @map("password_hash") @db.VarChar(255)
-  isActive     Boolean   @default(true) @map("is_active")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  /// Hash scrypt (Node crypto, muối ngẫu nhiên) – không bao giờ lưu mật khẩu thô. Null = chưa kích hoạt đăng nhập.
+  passwordHash       String?   @map("password_hash") @db.VarChar(255)
+  isActive           Boolean   @default(true) @map("is_active")
+  /// Sprint 9: khóa tạm khi nhập sai mật khẩu nhiều lần
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(6)
+  passwordChangedAt  DateTime? @map("password_changed_at") @db.Timestamptz(6)
+  /// Mật khẩu do quản trị viên đặt/đặt lại → người dùng phải đổi khi đăng nhập
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   roles          UserRole[]
   projectMembers ProjectMember[]
+  sessions       UserSession[]
 
   @@map("users")
+}
+
+/// Phiên đăng nhập (Sprint 9). Chỉ lưu SHA-256 của mã phiên – mã thật nằm trong cookie HttpOnly.
+model UserSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.Char(64)
+  ip         String?   @db.VarChar(64)
+  userAgent  String?   @map("user_agent") @db.VarChar(300)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_sessions")
 }
 
 model Role {

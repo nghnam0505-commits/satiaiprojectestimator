@@ -7,10 +7,12 @@ import { UuidPipe } from '../common/uuid.pipe';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AiAssistantService } from './ai-assistant.service';
 import { AiConfigService } from './ai-config.service';
+import { Perm } from '../auth/decorators';
 
 const isUuid = (s?: string) => !!s && /^[0-9a-f-]{36}$/i.test(s);
 
 /** Cấu hình AI (Module 11). API Key chỉ nhận vào, không bao giờ trả ra. */
+@Perm('ai.use', 'ai.configure')
 @Controller('ai')
 export class AiConfigController {
   constructor(private readonly config: AiConfigService) {}
@@ -67,6 +69,7 @@ export class AiConfigController {
 }
 
 /** Trợ lý AI theo dự án – chỉ gọi AI khi người dùng bấm gửi. */
+@Perm('ai.use')
 @Controller('ai')
 export class AiAssistantController {
   constructor(private readonly assistant: AiAssistantService) {}
@@ -101,6 +104,7 @@ export class AiAssistantController {
     return this.assistant.listSuggestions(projectId, status);
   }
 
+  @Perm(['ai.use', 'boq.write'])
   @Post('suggestions/:id/accept')
   accept(@Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(aiSuggestionAcceptSchema)) body: AiSuggestionAccept) {
     return this.assistant.accept(id, body);

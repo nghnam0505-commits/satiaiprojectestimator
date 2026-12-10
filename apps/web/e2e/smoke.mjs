@@ -1,5 +1,7 @@
 /**
- * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 → Sprint 8.
+ * Kiểm thử thao tác thực tế trên trình duyệt (UI smoke test) – Sprint 1 → Sprint 9.
+ * Sprint 9: cần đăng nhập. Nếu hệ thống chưa có quản trị viên, test tạo quản trị viên đầu tiên qua giao diện bằng
+ * SMOKE_ADMIN_EMAIL / SMOKE_ADMIN_PASSWORD (mặc định admin@satigroup.local / SmokeTest2026); nếu đã có, đăng nhập bằng chúng.
  * Yêu cầu: API (4000), Web (3000) đang chạy, có Chrome/Chromium.
  * Sprint 6 cần máy chủ AI GIẢ LẬP: node ../api/test/ai-stub-server.js 18766 (AI_STUB_URL, mặc định http://127.0.0.1:18766)
  * và API có APP_ENCRYPTION_KEY. Bước AI tự trả cấu hình Groq/định tuyến về trạng thái ban đầu sau khi chạy.
@@ -15,6 +17,13 @@ const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
 const API = process.env.API_URL ?? 'http://localhost:4000/api';
 const AI_STUB = process.env.AI_STUB_URL ?? 'http://127.0.0.1:18766';
 const AI_STUB_KEY = 'sk-stub-key-0001';
+const ADMIN_EMAIL = process.env.SMOKE_ADMIN_EMAIL ?? 'admin@satigroup.local';
+const ADMIN_PASSWORD = process.env.SMOKE_ADMIN_PASSWORD ?? 'SmokeTest2026';
+/** Cookie phiên đăng nhập (lấy từ trình duyệt sau khi đăng nhập) – dùng cho các lệnh gọi API chuẩn bị dữ liệu. */
+let sessionCookie = '';
+const authHeaders = (h = {}) => (sessionCookie ? { ...h, Cookie: sessionCookie } : h);
+/** 401 là hợp lệ khi chưa đăng nhập / đăng nhập sai / sau khi đăng xuất. */
+let allow401 = true;
 /** PDF tối thiểu (chữ Helvetica) – mỗi phần tử là một trang. */
 function makePdf(pages) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
@@ -37,7 +46,7 @@ function makePdf(pages) {
 }
 /** Gọi API trực tiếp – chỉ dùng để CHUẨN BỊ dữ liệu cho bước giao diện (dự án có dự toán đủ dữ liệu). */
 const call = async (method, path, body) => {
-  const r = await fetch(`${API}${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(`${API}${path}`, { method, headers: authHeaders(body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
   if (!r.ok) throw new Error(`${method} ${path} → ${r.status}: ${text}`);
   return text ? JSON.parse(text) : null;
@@ -81,11 +90,46 @@ const expected404 = (url) => /\/api\/projects\/[0-9a-f-]+\/(boq|estimate)$/.test
 // Ngoại lệ Sprint 6: gửi tài liệu MẬT lần đầu trả 409 (yêu cầu xác nhận) – giao diện hiện hộp thoại xác nhận.
 // Sprint 7: AI soạn nháp phương án với tài liệu mật cũng trả 409 lần đầu.
 const expected409 = (url) => /\/api\/ai\/conversations\/[0-9a-f-]+\/messages$/.test(url) || /\/api\/projects\/[0-9a-f-]+\/design-options\/ai-draft$/.test(url);
-const expectedErr = (url, status) => (status === undefined || status === 404 ? expected404(url) : false) || ((status === undefined || status === 409) && expected409(url));
+const expectedErr = (url, status) => (allow401 && (status === undefined || status === 401) && /\/api\/auth\/(me|login)$/.test(url)) || (status === undefined || status === 404 ? expected404(url) : false) || ((status === undefined || status === 409) && expected409(url));
 page.on('console', (m) => m.type() === 'error' && !expectedErr(m.location().url) && consoleErrors.push(m.text() + ' @ ' + m.location().url));
 page.on('response', (r) => r.status() >= 400 && !expectedErr(r.url(), r.status()) && consoleErrors.push(`HTTP ${r.status()} ${r.url()}`));
 
 try {
+  await step('Chưa đăng nhập → chuyển về trang đăng nhập', async () => {
+    await page.goto(`${BASE}/projects`);
+    await page.waitForURL(/\/login\?next=%2Fprojects/);
+  });
+
+  await step('Đăng nhập (hoặc tạo quản trị viên đầu tiên); sai mật khẩu bị từ chối', async () => {
+    const { setupRequired } = await call('GET', '/auth/status');
+    if (setupRequired) {
+      await page.getByText('Thiết lập lần đầu').waitFor();
+      await page.locator('input[name="fullName"]').fill('Quản trị hệ thống');
+      await page.locator('input[name="email"]').fill(ADMIN_EMAIL);
+      await page.locator('input[name="password"]').fill('ngan');
+      await page.getByRole('button', { name: 'Tạo tài khoản quản trị' }).click();
+      await page.getByText('Mật khẩu tối thiểu').waitFor(); // kiểm tra phía trình duyệt
+      await page.locator('input[name="password"]').fill(ADMIN_PASSWORD);
+      await page.locator('input[name="confirm"]').fill(ADMIN_PASSWORD);
+      await page.screenshot({ path: join(shots, '00-thiet-lap-quan-tri.png') });
+      await page.getByRole('button', { name: 'Tạo tài khoản quản trị' }).click();
+    } else {
+      await page.locator('input[name="email"]').fill(ADMIN_EMAIL);
+      await page.locator('input[name="password"]').fill(ADMIN_PASSWORD + 'sai');
+      await page.getByRole('button', { name: 'Đăng nhập' }).click();
+      await page.getByText('Email hoặc mật khẩu không đúng').waitFor();
+      await page.screenshot({ path: join(shots, '00-dang-nhap.png') });
+      await page.locator('input[name="password"]').fill(ADMIN_PASSWORD);
+      await page.getByRole('button', { name: 'Đăng nhập' }).click();
+    }
+    await page.waitForURL(`${BASE}/projects`);
+    const c = (await page.context().cookies()).find((x) => x.name === 'sati_session');
+    if (!c?.httpOnly) throw new Error('Không có cookie phiên HttpOnly');
+    sessionCookie = `${c.name}=${c.value}`;
+    if (await page.evaluate(() => document.cookie.includes('sati_session'))) throw new Error('JavaScript đọc được cookie phiên');
+    allow401 = false;
+  });
+
   await step('Mở trang Tổng quan', async () => {
     await page.goto(BASE);
     await page.getByRole('heading', { name: 'Tổng quan' }).waitFor();
@@ -696,7 +740,7 @@ try {
       fd.append('file', new Blob([makePdf(['YEU CAU: 120 diem mang Cat6, 2 tu rack 42U', ''])], { type: 'application/pdf' }), 'Yeu cau khach hang.pdf');
       fd.append('isConfidential', 'true');
       fd.append('category', 'CUSTOMER_REQUEST');
-      const up = await fetch(`${API}/projects/${proj.id}/documents`, { method: 'POST', body: fd });
+      const up = await fetch(`${API}/projects/${proj.id}/documents`, { method: 'POST', body: fd, headers: authHeaders() });
       if (!up.ok) throw new Error(`Tải PDF lỗi ${up.status}`);
       await page.goto(`${BASE}/projects/${proj.id}`);
       await page.getByRole('link', { name: 'Trợ lý AI' }).click();
@@ -825,7 +869,7 @@ try {
       fd.append('file', new Blob([png], { type: 'image/png' }), 'ban-ve-scan.png');
       fd.append('isConfidential', 'false');
       fd.append('category', 'DRAWING');
-      const up = await fetch(`${API}/projects/${aiProjectId}/documents`, { method: 'POST', body: fd });
+      const up = await fetch(`${API}/projects/${aiProjectId}/documents`, { method: 'POST', body: fd, headers: authHeaders() });
       if (!up.ok) throw new Error(`Tải ảnh lỗi ${up.status}`);
       await page.goto(`${BASE}/projects/${aiProjectId}/design`);
       await page.getByRole('button', { name: 'AI soạn nháp' }).click();
@@ -924,6 +968,87 @@ try {
   await step('Trang cài đặt hiển thị health check', async () => {
     await page.goto(`${BASE}/settings`);
     await page.getByText('Cơ sở dữ liệu PostgreSQL').waitFor();
+  });
+
+  const viewerEmail = `xem${stamp}@kiemthu.local`;
+  const viewerTemp = `TamThoi${stamp}a`;
+  await step('Người dùng: tạo tài khoản vai trò “Chỉ xem” với mật khẩu tạm; xem ma trận quyền', async () => {
+    await page.goto(`${BASE}/users`);
+    await page.getByRole('heading', { name: 'Người dùng & phân quyền' }).waitFor();
+    await page.getByText('backup.run', { exact: true }).waitFor(); // dòng quyền sao lưu trong ma trận
+    await page.getByRole('button', { name: 'Thêm người dùng' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.locator('input[name="fullName"]').fill(`[KIỂM THỬ] Người xem ${stamp}`);
+    await dlg.locator('input[name="email"]').fill(viewerEmail);
+    await dlg.locator('input[name="password"]').fill('ngan');
+    await dlg.getByRole('button', { name: 'Tạo tài khoản' }).click();
+    await dlg.getByText('Chọn ít nhất một vai trò').waitFor();
+    await dlg.getByText('Mật khẩu tối thiểu 10 ký tự').waitFor();
+    await dlg.locator('input[name="password"]').fill(viewerTemp);
+    await dlg.getByRole('checkbox', { name: 'Chỉ xem' }).check();
+    await dlg.getByRole('button', { name: 'Tạo tài khoản' }).click();
+    const row = page.locator(`tr[data-email="${viewerEmail}"]`);
+    await row.getByText('Chờ đổi mật khẩu tạm').waitFor();
+    await page.screenshot({ path: join(shots, '25-nguoi-dung.png'), fullPage: true });
+  });
+
+  await step('Người dùng mới: buộc đổi mật khẩu tạm; vai trò “Chỉ xem” không thấy và không mở được chức năng quản trị', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'vi-VN' });
+    try {
+      const p2 = await ctx.newPage();
+      await p2.goto(`${BASE}/login`);
+      await p2.locator('input[name="email"]').fill(viewerEmail);
+      await p2.locator('input[name="password"]').fill(viewerTemp);
+      await p2.getByRole('button', { name: 'Đăng nhập' }).click();
+      await p2.waitForURL(/\/account\?required=1/);
+      await p2.getByText('Bạn đang dùng mật khẩu tạm').waitFor();
+      await p2.locator('input[name="currentPassword"]').fill(viewerTemp);
+      await p2.locator('input[name="newPassword"]').fill(`MoiDoi${stamp}xyz`);
+      await p2.locator('input[name="confirm"]').fill(`MoiDoi${stamp}xyz`);
+      await p2.getByRole('button', { name: 'Đổi mật khẩu' }).click();
+      await p2.waitForURL(`${BASE}/`);
+      const nav = p2.getByRole('navigation');
+      await nav.getByRole('link', { name: 'Quản lý dự án' }).waitFor();
+      for (const hidden of ['Người dùng & phân quyền', 'Sao lưu dữ liệu', 'Cấu hình AI']) {
+        if (await nav.getByRole('link', { name: hidden }).count()) throw new Error(`Vai trò Chỉ xem vẫn thấy “${hidden}”`);
+      }
+      await p2.goto(`${BASE}/users`);
+      await p2.getByText('Bạn không có quyền thực hiện thao tác này').first().waitFor();
+      await p2.screenshot({ path: join(shots, '26-chi-xem-bi-tu-choi.png'), fullPage: true });
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  await step('Sao lưu: tạo bản sao lưu có ghi chú, kiểm tra toàn vẹn SHA-256, xóa có xác nhận', async () => {
+    await page.goto(`${BASE}/backups`);
+    await page.getByRole('heading', { name: 'Sao lưu dữ liệu' }).waitFor();
+    const note = `[KIỂM THỬ] Sao lưu ${stamp}`;
+    await page.locator('input[name="note"]').fill(note);
+    await page.getByRole('button', { name: 'Sao lưu ngay' }).click();
+    await page.getByText(/Đã tạo bản sao lưu sati-backup-/).waitFor({ timeout: 60000 });
+    const row = page.locator('tr', { hasText: note });
+    await row.waitFor();
+    const name = await row.getAttribute('data-backup');
+    await row.getByRole('button', { name: `Kiểm tra ${name}` }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByText('Bản sao lưu nguyên vẹn, dùng được để phục hồi.').waitFor({ timeout: 60000 });
+    await dlg.getByText('SHA-256 database.dump').waitFor();
+    await page.screenshot({ path: join(shots, '27-sao-luu.png'), fullPage: true });
+    await page.keyboard.press('Escape');
+    await row.getByRole('button', { name: `Xóa ${name}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Xóa bản sao lưu' }).click();
+    await page.locator(`tr[data-backup="${name}"]`).waitFor({ state: 'detached' });
+  });
+
+  await step('Đăng xuất: phiên bị thu hồi, mở lại trang bị chuyển về đăng nhập', async () => {
+    allow401 = true;
+    await page.getByRole('button', { name: 'Đăng xuất' }).click();
+    await page.waitForURL(/\/login/);
+    const r = await fetch(`${API}/projects`, { headers: authHeaders() });
+    if (r.status !== 401) throw new Error(`Cookie cũ vẫn dùng được sau đăng xuất (HTTP ${r.status})`);
+    await page.goto(`${BASE}/projects`);
+    await page.waitForURL(/\/login\?next=/);
   });
 
   await step('Không có lỗi console trên trình duyệt', async () => {

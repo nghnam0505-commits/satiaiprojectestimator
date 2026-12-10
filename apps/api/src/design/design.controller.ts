@@ -7,10 +7,12 @@ import { z } from 'zod';
 import { UuidPipe } from '../common/uuid.pipe';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { DesignService } from './design.service';
+import { Perm } from '../auth/decorators';
 
 const versionSchema = z.object({ expectedVersion: z.number().int().min(1) });
 
 /** Phương án thiết kế (Module 05) + xuất 11.1 / 11.5 */
+@Perm('design.read', 'design.write')
 @Controller('projects/:projectId')
 export class DesignController {
   constructor(private readonly design: DesignService) {}
@@ -25,6 +27,7 @@ export class DesignController {
     return this.design.create(projectId, body);
   }
 
+  @Perm(['design.write', 'ai.use'])
   @Post('design-options/ai-draft')
   aiDraft(@Param('projectId', UuidPipe) projectId: string, @Body(new ZodValidationPipe(designAiDraftSchema)) body: DesignAiDraftInput) {
     return this.design.aiDraft(projectId, body);
@@ -45,11 +48,13 @@ export class DesignController {
     return this.design.submit(projectId, id, body.expectedVersion);
   }
 
+  @Perm('design.approve')
   @Post('design-options/:id/decision')
   decide(@Param('projectId', UuidPipe) projectId: string, @Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(designDecisionSchema)) body: DesignDecisionInput) {
     return this.design.decide(projectId, id, body);
   }
 
+  @Perm(['design.write', 'boq.write'])
   @Post('design-options/:id/to-boq')
   toBoq(@Param('projectId', UuidPipe) projectId: string, @Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(designToBoqSchema)) body: DesignToBoqInput) {
     return this.design.toBoq(projectId, id, body);
@@ -60,11 +65,13 @@ export class DesignController {
     return this.design.remove(projectId, id, confirm === 'true');
   }
 
+  @Perm('design.read')
   @Post('design-options/:id/export')
   exportProposal(@Param('projectId', UuidPipe) projectId: string, @Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(exportRequestSchema)) body: ExportRequest) {
     return this.design.exportTechnicalProposal(projectId, id, body.format, body.revisionNo);
   }
 
+  @Perm('design.read')
   @Post('construction-plan/export')
   exportPlan(@Param('projectId', UuidPipe) projectId: string, @Body(new ZodValidationPipe(exportRequestSchema)) body: ExportRequest) {
     return this.design.exportConstructionPlan(projectId, body.format);

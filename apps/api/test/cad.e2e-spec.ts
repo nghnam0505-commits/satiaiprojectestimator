@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import request from 'supertest';
+import { authed } from './auth-helper';
 import { ELECTRICAL_CHECK_TEXT } from '@sati/shared-types';
 import { resetEnvCache } from '../src/config/env';
 
@@ -27,7 +27,7 @@ describe('Sprint 8 – Bản vẽ CAD', () => {
   let netCat: string;
   let dxfDoc: string;
   let analysisId: string;
-  const http = () => request(app.getHttpServer());
+  const http = () => authed(app.getHttpServer());
   const base = () => `/api/projects/${projectId}`;
   const upload = async (buf: Buffer, filename: string) =>
     (await http().post(`${base()}/documents`).field('isConfidential', 'false').field('category', 'DRAWING').attach('file', buf, { filename, contentType: 'application/octet-stream' }).expect(201)).body.id as string;

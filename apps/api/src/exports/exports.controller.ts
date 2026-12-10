@@ -6,6 +6,7 @@ import { UuidPipe } from '../common/uuid.pipe';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { CompanyService } from './company.service';
 import { ExportsService } from './exports.service';
+import { Perm } from '../auth/decorators';
 
 export function sendDownload(res: Response, abs: string, fileName: string, mime: string, sha256?: string) {
   const ascii = fileName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
@@ -15,6 +16,7 @@ export function sendDownload(res: Response, abs: string, fileName: string, mime:
   res.sendFile(abs);
 }
 
+@Perm('project.read', 'system.configure')
 @Controller('settings/company')
 export class CompanyController {
   constructor(private readonly company: CompanyService) {}
@@ -50,10 +52,12 @@ export class CompanyController {
   }
 }
 
+@Perm('cost.read')
 @Controller()
 export class ExportsController {
   constructor(private readonly exports: ExportsService) {}
 
+  @Perm('boq.read')
   @Post('projects/:projectId/boq/export')
   boq(@Param('projectId', UuidPipe) projectId: string, @Body(new ZodValidationPipe(exportRequestSchema)) body: ExportRequest) {
     return this.exports.exportBoq(projectId, body.format);

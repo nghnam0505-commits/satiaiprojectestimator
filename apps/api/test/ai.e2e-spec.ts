@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import request from 'supertest';
+import { authed } from './auth-helper';
 import { resetEnvCache } from '../src/config/env';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { startStub } = require('./ai-stub-server.js') as { startStub: (port?: number, key?: string) => Promise<Stub> };
@@ -54,7 +54,7 @@ describe('Sprint 6 – Tích hợp AI (máy chủ AI giả lập)', () => {
   let docId: string;
   let imgDocId: string;
   const models: Record<string, string> = {};
-  const http = () => request(app.getHttpServer());
+  const http = () => authed(app.getHttpServer());
   const GROQ_KEY = 'sk-stub-key-0001';
 
   beforeAll(async () => {

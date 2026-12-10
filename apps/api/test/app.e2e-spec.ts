@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import request from 'supertest';
+import { authed } from './auth-helper';
 import { resetEnvCache } from '../src/config/env';
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
@@ -42,7 +42,7 @@ describe('SATI API – Sprint 1 (integration, PostgreSQL thật)', () => {
     fs.rmSync(storageRoot, { recursive: true, force: true });
   });
 
-  const http = () => request(app.getHttpServer());
+  const http = () => authed(app.getHttpServer());
   let customerId: string;
   let contactId: string;
   let projectId: string;

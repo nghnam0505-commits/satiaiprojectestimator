@@ -3,7 +3,9 @@ import { contactSchema, customerSchema, type ContactInput, type CustomerInput } 
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { UuidPipe } from '../common/uuid.pipe';
 import { CustomersService } from './customers.service';
+import { Perm } from '../auth/decorators';
 
+@Perm('customer.read', 'customer.write')
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly service: CustomersService) {}
@@ -29,6 +31,7 @@ export class CustomersController {
     return this.service.update(id, body);
   }
 
+  @Perm('customer.delete')
   @Delete(':id')
   remove(@Param('id', UuidPipe) id: string) {
     return this.service.remove(id);

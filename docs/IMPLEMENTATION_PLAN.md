@@ -40,7 +40,7 @@ S8 Hoàn thiện: backup/restore, đăng nhập & phân quyền, đóng gói cà
 | S6 | AI Provider Manager (Gemini, Groq, Ollama, OpenAI), API Key mã hóa, chọn model + dự phòng, AI chat theo dự án, phân tích văn bản/PDF/ảnh, đề xuất BOQ ở trạng thái chờ duyệt, theo dõi token | AI chạy với provider thật | **Hoàn thành phần mềm** – kiểm thử với máy chủ AI giả lập; chờ người dùng xác nhận với key thật. Chuyển S7: phương án thiết kế (Module 05), thuyết minh 11.1, kế hoạch thi công 11.5, đơn giá nhân công, OCR |
 | S7 | Phương án thiết kế (Module 05), thuyết minh 11.1, kế hoạch thi công 11.5, đơn giá nhân công, OCR (chuyển từ S6). DXF/DWG chuyển S8 | Phương án → BOQ, hồ sơ kỹ thuật | **Hoàn thành** – AI kiểm thử với máy chủ giả lập; OCR với Tesseract thật |
 | S8 | DXF parser (ezdxf): layer, block, chiều dài, diện tích, chữ, kích thước, đơn vị; lưu kết quả; tạo BOQ từ bản vẽ (người dùng chọn, máy chủ tính, ghi nguồn); DWG qua công cụ chuyển đổi nếu có | Bản vẽ → BOQ | **Hoàn thành phần CAD** – DXF kiểm thử với bản vẽ do hệ thống dựng; DWG chưa có công cụ trong môi trường |
-| S9 | Đăng nhập + phân quyền backend, backup/restore (pg_dump + storage, kiểm tra toàn vẹn), kiểm thử tổng thể, bảo mật, hướng dẫn, đóng gói | Nghiệm thu Phase 1 | |
+| S9 | Đăng nhập + phân quyền backend, backup/restore (pg_dump + storage, kiểm tra toàn vẹn), kiểm thử tổng thể, bảo mật, hướng dẫn, đóng gói | Nghiệm thu Phase 1 | **Hoàn thành phần mềm** – Docker image chưa build được trong môi trường phát triển (mạng chặn kho gói); chờ chạy thử trên máy SatiGroup |
 
 ## 4. Định nghĩa hoàn thành (mỗi module)
 

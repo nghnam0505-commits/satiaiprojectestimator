@@ -13,9 +13,23 @@ const envSchema = z.object({
   /** Khóa mã hóa API Key AI (base64 của 32 byte). Trống = chưa lưu được API Key */
   APP_ENCRYPTION_KEY: z.string().optional().default(''),
   AI_TIMEOUT_MS: z.coerce.number().int().min(5000).max(600000).default(120000),
+  /** Sprint 9 – đăng nhập */
+  SESSION_IDLE_HOURS: z.coerce.number().min(0.05).max(720).default(12),
+  SESSION_MAX_DAYS: z.coerce.number().min(0.1).max(90).default(7),
+  /** true khi chạy sau HTTPS (cookie chỉ gửi qua HTTPS) */
+  COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(50).default(5),
+  LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  /** Sprint 9 – sao lưu */
+  BACKUP_ROOT: z.string().default('./backups'),
+  /** 0 = tắt sao lưu tự động */
+  BACKUP_INTERVAL_HOURS: z.coerce.number().min(0).max(720).default(0),
+  BACKUP_KEEP: z.coerce.number().int().min(1).max(365).default(14),
+  PG_DUMP_PATH: z.string().default('pg_dump'),
+  PG_RESTORE_PATH: z.string().default('pg_restore'),
 });
 
-export type AppEnv = z.infer<typeof envSchema> & { storageRootAbs: string };
+export type AppEnv = z.infer<typeof envSchema> & { storageRootAbs: string; backupRootAbs: string };
 
 let cached: AppEnv | null = null;
 
@@ -32,7 +46,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   const storageRootAbs = path.isAbsolute(parsed.data.STORAGE_ROOT)
     ? parsed.data.STORAGE_ROOT
     : path.resolve(repoRoot, parsed.data.STORAGE_ROOT);
-  const env = { ...parsed.data, storageRootAbs };
+  const backupRootAbs = path.isAbsolute(parsed.data.BACKUP_ROOT) ? parsed.data.BACKUP_ROOT : path.resolve(repoRoot, parsed.data.BACKUP_ROOT);
+  const env = { ...parsed.data, storageRootAbs, backupRootAbs };
   if (source === process.env) cached = env;
   return env;
 }

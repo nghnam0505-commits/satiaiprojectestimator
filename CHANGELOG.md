@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0] – 10/12/2026 – Sprint 9: Đăng nhập, phân quyền, sao lưu/phục hồi, đóng gói
+- DB (migration `sprint9_auth`): `users` thêm số lần sai, khóa đến, đăng nhập gần nhất, đổi mật khẩu, buộc đổi mật khẩu (CHECK ≥ 0); bảng `user_sessions` (chỉ lưu SHA-256 của mã phiên). Seed đồng bộ 7 vai trò, 31 quyền mỗi lần chạy.
+- API: `/auth` (trạng thái, tạo quản trị viên lần đầu, đăng nhập, thông tin, đăng xuất, đổi mật khẩu); mật khẩu scrypt; cookie HttpOnly SameSite=Lax; hết hạn khi không dùng + hạn tối đa; khóa tạm sau nhiều lần sai; chặn ghi từ Origin lạ. **Mọi API cần đăng nhập** (trừ health, đăng nhập); mọi route khai báo quyền (thiếu khai báo → từ chối, có test quét toàn bộ). `/users`, `/roles` (tạo với mật khẩu tạm, đổi vai trò, ngừng tài khoản, đặt lại mật khẩu; luôn còn ít nhất một quản trị viên). Người tạo/duyệt ghi theo người đăng nhập.
+- Tổng quan: giá trị dự toán, giá vốn, lợi nhuận chỉ trả cho người có quyền `cost.read`.
+- Sao lưu: `/backups` (tạo, kiểm tra SHA-256 + đọc thử, tải về, xóa có xác nhận), sao lưu tự động theo giờ (giữ N bản tự động); công cụ dòng lệnh `backup / list / verify / restore` (phục hồi tự kiểm tra, tự sao lưu dữ liệu hiện tại, pg_restore trong một giao dịch, giữ thư mục file cũ, đối chiếu số bản ghi); `scripts/backup.sh`, `scripts/restore.sh` (có chế độ Docker).
+- Giao diện: trang Đăng nhập (kèm tạo quản trị viên lần đầu), Tài khoản (đổi mật khẩu, buộc đổi mật khẩu tạm), Người dùng & phân quyền (ma trận quyền), Sao lưu dữ liệu; sidebar ẩn mục không có quyền, hiện người dùng + đăng xuất.
+- Đóng gói: Dockerfile API cài `postgresql-client-16` (kho PGDG); compose thêm thư mục `./backups`, biến phiên/khóa/sao lưu; `.env.example` bổ sung.
+- Kiểm thử: 182 unit, 153 integration, 28 Python, 66 bước UI.
+
 ## [0.8.0] – 08/12/2026 – Sprint 8: Đọc bản vẽ CAD (DXF/DWG), tạo BOQ từ bản vẽ
 - DB (migration `sprint8_cad_analyses`): `cad_analyses` (file, phiên bản, định dạng, đơn vị, hệ số ra mét, kết quả JSON; trigger chỉ ghi thêm); `boq_item_sources.cad_analysis_id`.
 - Python: `POST /cad/dxf` (ezdxf 1.4.5 – đơn vị, layer, đếm block, chiều dài theo layer, diện tích polyline kín, chữ, kích thước, cảnh báo), `POST /cad/dwg` (chuyển qua LibreDWG `dwg2dxf` / ODA File Converter nếu có, không có → 503); health `dxf: true`, `dwg` theo công cụ có trên máy chủ.
