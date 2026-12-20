@@ -12,6 +12,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Textarea } from '@/components/ui/input';
 import { Table, Td, Th } from '@/components/ui/table';
 import { Empty, ErrorBox, Loading } from '@/components/ui/states';
+import { LibraryImportButton } from '@/components/library-import-dialog';
 
 type Mode = { kind: 'new' } | { kind: 'version'; rate: LaborRate } | { kind: 'confirm'; rate: LaborRate } | { kind: 'deactivate'; rate: LaborRate } | null;
 
@@ -25,7 +26,7 @@ export default function LaborRatesPage() {
   return (
     <div>
       <PageHeader title="Thư viện đơn giá nhân công" description="Đơn giá nhân công (giá vốn) theo công, giờ, điểm, m… Bắt buộc ghi nguồn tham chiếu. Mỗi lần đổi giá tạo phiên bản mới (không ghi đè). Chỉ đơn giá đã được xác nhận mới dùng được trong BOQ. Hệ thống không có đơn giá mặc định."
-        actions={<Button variant="accent" onClick={() => setMode({ kind: 'new' })}>+ Thêm đơn giá</Button>} />
+        actions={<><LibraryImportButton kind="LABOR_RATE" invalidate={['labor-rates']} /><Button variant="accent" onClick={() => setMode({ kind: 'new' })}>+ Thêm đơn giá</Button></>} />
       <Card>
         <div className="p-3 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Hiện cả phiên bản cũ / ngừng dùng</label></div>
         {q.isLoading && <Loading />}

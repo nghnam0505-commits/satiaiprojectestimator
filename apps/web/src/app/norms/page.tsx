@@ -13,6 +13,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Table, Td, Th } from '@/components/ui/table';
 import { Empty, ErrorBox, Loading } from '@/components/ui/states';
+import { LibraryImportButton } from '@/components/library-import-dialog';
 
 type Mode = { kind: 'new' } | { kind: 'version'; norm: Norm } | { kind: 'confirm'; norm: Norm } | { kind: 'deactivate'; norm: Norm } | null;
 
@@ -26,7 +27,7 @@ export default function NormsPage() {
   return (
     <div>
       <PageHeader title="Thư viện định mức" description="Định mức vật tư, nhân công, hao hụt… Mỗi lần thay đổi tạo phiên bản mới (không ghi đè). Chỉ định mức đã được người có thẩm quyền xác nhận mới dùng được trong BOQ."
-        actions={<Button variant="accent" onClick={() => setMode({ kind: 'new' })}>+ Thêm định mức</Button>} />
+        actions={<><LibraryImportButton kind="NORM" invalidate={['norms']} /><Button variant="accent" onClick={() => setMode({ kind: 'new' })}>+ Thêm định mức</Button></>} />
       <Card>
         <div className="p-3 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Hiện cả phiên bản cũ / ngừng dùng</label></div>
         {q.isLoading && <Loading />}

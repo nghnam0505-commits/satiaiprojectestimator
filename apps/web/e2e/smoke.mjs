@@ -12,6 +12,8 @@ import { chromium } from 'playwright-core';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
+const ExcelJS = createRequire(new URL('../../api/package.json', import.meta.url))('exceljs');
 
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
 const API = process.env.API_URL ?? 'http://localhost:4000/api';
@@ -957,6 +959,60 @@ try {
     if (!/Kỹ sư điện phải tính toán/.test(socket.note)) throw new Error('Thiếu cảnh báo kỹ sư điện');
     await page.goto(`${BASE}/projects/${cadProjectId}/boq`);
     await page.getByRole('row', { name: /Ống luồn dây mạng/ }).getByText('7,7', { exact: true }).waitFor();
+  });
+
+  await step('Thư viện vật tư: nhập hàng loạt từ Excel (file mẫu, xem trước, trùng mã bỏ qua, xác nhận)', async () => {
+    const tpl = await fetch(`${API}/library-imports/material/template`, { headers: authHeaders() });
+    if (!tpl.ok || !(tpl.headers.get('content-type') ?? '').includes('spreadsheetml')) throw new Error('Không tải được file mẫu vật tư');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await tpl.arrayBuffer());
+    const ws = wb.getWorksheet('Dữ liệu');
+    ws.addRow([`XL-${stamp}-1`, `Cáp quang XL ${stamp} (MẪU)`, 'm', '', 'NETWORK_IT', 'Commscope', 'OM3']);
+    ws.addRow([`XL-${stamp}-1`, `Trùng mã XL ${stamp}`, 'm']);
+    ws.addRow(['', `Thiếu đơn vị XL ${stamp}`, '']);
+    ws.addRow(['', `Hộp phối quang XL ${stamp} (MẪU)`, 'Cái']);
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    await page.goto(`${BASE}/materials`);
+    await page.getByTestId('library-import-material').click();
+    await page.getByLabel('File Excel').setInputFiles({ name: `Vật tư ${stamp}.xlsx`, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: buf });
+    await page.getByRole('button', { name: 'Xem trước' }).click();
+    const sum = page.getByTestId('library-import-summary');
+    await sum.getByText('2 tạo mới').waitFor();
+    await sum.getByText('2 lỗi').waitFor();
+    await page.getByTestId('import-row-3').getByText('Trùng mã với dòng 2 trong file').waitFor();
+    await page.getByText('Sẽ nhập 2 dòng').waitFor();
+    await page.screenshot({ path: join(shots, '60-nhap-vat-tu-excel.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Xác nhận nhập' }).click();
+    await page.getByTestId('library-import-done').getByText(/Đã nhập xong: 2 tạo mới/).waitFor();
+    await page.getByRole('button', { name: 'Đóng' }).last().click();
+    await page.getByPlaceholder(/Tìm theo tên/).fill(`XL ${stamp}`);
+    await page.getByText(`Cáp quang XL ${stamp} (MẪU)`).waitFor();
+    await page.getByText(`Hộp phối quang XL ${stamp} (MẪU)`).waitFor();
+  });
+
+  await step('Định mức / đơn giá nhân công / nhà cung cấp: có nút nhập Excel và tải được file mẫu', async () => {
+    for (const [url, kind] of [['/norms', 'norm'], ['/labor-rates', 'labor-rate'], ['/suppliers', 'supplier']]) {
+      await page.goto(`${BASE}${url}`);
+      await page.getByTestId(`library-import-${kind}`).click();
+      await page.getByRole('link', { name: 'file mẫu' }).waitFor();
+      const href = await page.getByRole('link', { name: 'file mẫu' }).getAttribute('href');
+      const r = await fetch(href, { headers: authHeaders() });
+      if (!r.ok) throw new Error(`Không tải được file mẫu ${kind}`);
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  await step('BOQ: chưa có import đã xác nhận → hướng dẫn từng bước + nút đến Hồ sơ và bản vẽ', async () => {
+    const p = await call('POST', '/projects', { name: `Dự án chưa import ${stamp} (MẪU)` });
+    await call('POST', `/projects/${p.id}/boq`, {});
+    await page.goto(`${BASE}/projects/${p.id}/boq`);
+    await page.getByRole('button', { name: 'Tạo từ import Excel' }).click();
+    const box = page.getByTestId('from-import-empty');
+    await box.getByText('Dự án chưa có phiên import Excel nào đã xác nhận.').waitFor();
+    await box.getByText(/Bấm nút/).waitFor();
+    await box.getByRole('button', { name: 'Đến mục Hồ sơ và bản vẽ' }).click();
+    await page.waitForURL(new RegExp(`/projects/${p.id}#ho-so$`));
+    await page.getByText('Hồ sơ và bản vẽ').first().waitFor();
   });
 
   await step('Sidebar: mọi module đã triển khai, mở được Phương án thiết kế / Đơn giá nhân công', async () => {

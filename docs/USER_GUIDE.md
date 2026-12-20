@@ -170,5 +170,22 @@ Thanh bên trái chỉ hiện các mục người dùng có quyền; mọi thao 
 
 **Sao lưu dữ liệu** (chỉ quản trị viên): nhập ghi chú (không bắt buộc) → **Sao lưu ngay**. Mỗi bản gồm database và toàn bộ file đã tải lên. **Kiểm tra** để xác nhận bản sao lưu còn nguyên vẹn; có thể tải 2 file về để cất ở ổ khác. Nên sao lưu trước các thao tác lớn (import bảng giá, xóa dữ liệu). Phục hồi do người quản trị máy chủ làm theo INSTALLATION_GUIDE.md.
 
+## 9i. Nhập thư viện hàng loạt từ Excel (Sprint 10)
+
+Có nút **Nhập từ Excel** ở 4 trang: **Thư viện vật tư**, **Nhà cung cấp**, **Thư viện định mức**, **Đơn giá nhân công**.
+
+1. Bấm **Nhập từ Excel** → tải **file mẫu** (sheet “Dữ liệu” chỉ có tiêu đề cột, sheet “Hướng dẫn” giải thích từng cột kèm ví dụ). Cũng có thể dùng file sẵn có: hệ thống tự nhận cột theo tiêu đề (VD “ĐVT”, “Hãng SX”, “Mã VT”), chọn được **dòng tiêu đề** và **sheet**.
+2. Chọn file `.xlsx` → **Xem trước**. Nếu cột nào nhận sai/thiếu: mở “Cột trong file”, chọn lại → **Áp dụng cột đã chọn**.
+3. Bảng xem trước cho biết từng dòng sẽ **Tạo mới / Tạo phiên bản mới / Bỏ qua / Lỗi** và lý do. Bỏ tick dòng không muốn nhập; dòng trùng tên với dữ liệu có sẵn mặc định bỏ qua, tick **Vẫn tạo mới** nếu đúng là vật tư/NCC khác.
+4. Bấm **Xác nhận nhập**. Mọi dòng được ghi trong một lần (lỗi ở dòng nào → không ghi gì). Chưa xác nhận thì thư viện không thay đổi.
+
+Quy tắc:
+- **Không ghi đè**: vật tư trùng mã, nhà cung cấp trùng mã số thuế → bỏ qua.
+- Định mức / đơn giá nhân công trùng mã nhưng khác giá trị → tạo **phiên bản mới, chưa xác nhận** (phiên bản cũ ngừng dùng, vẫn giữ để truy vết); giống hệt → bỏ qua. Bản ghi nhập từ Excel phải được người có thẩm quyền **Xác nhận** mới dùng được trong BOQ.
+- Đơn giá nhân công bắt buộc có cột **Nguồn đơn giá**.
+- Số đọc được dạng `1.250.000`, `1,250,000`, `0,02`; ngày dạng `dd/mm/yyyy`, `yyyy-mm-dd` hoặc ô ngày Excel. Ô lỗi (`#REF!`, `#DIV/0!`) hoặc chữ không phải số → báo lỗi, không đoán.
+- Vật tư nhập từ Excel **không kèm giá**: giá vốn nhập qua báo giá nhà cung cấp (hoặc import bảng dự toán/báo giá trong Hồ sơ dự án – mục 8). Đơn vị tính chưa có sẽ được tạo khi xác nhận.
+- Mỗi file tối đa 5.000 dòng dữ liệu, 10 MB. Mỗi bản ghi tạo ra có nhật ký ghi rõ file, sheet, số dòng.
+
 ## 10. Cài đặt hệ thống
 Kiểm tra tình trạng database, thư mục lưu trữ, dịch vụ xử lý tài liệu. Nhập **thông tin doanh nghiệp** và logo (dùng cho file xuất). Khai báo **thuế suất VAT** (mã, tên, loại: có thuế suất / 0% / không chịu thuế). Thuế suất đã dùng trong dự toán không đổi được tỷ lệ – tạo mã mới và ngừng dùng mã cũ.

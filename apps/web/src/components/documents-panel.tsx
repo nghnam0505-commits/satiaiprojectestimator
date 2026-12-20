@@ -66,7 +66,7 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
   });
 
   return (
-    <Card>
+    <Card id="ho-so" className="scroll-mt-4">
       <CardHeader><CardTitle>Hồ sơ và bản vẽ</CardTitle><span className="text-xs text-slate-500">Cho phép: {ALLOWED_DOCUMENT_EXTENSIONS.join(', ').toUpperCase()}</span></CardHeader>
       <CardContent className="space-y-4">
         <div className="grid items-end gap-3 rounded-md bg-slate-50 p-3 md:grid-cols-5">

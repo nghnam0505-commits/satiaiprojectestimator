@@ -1,4 +1,18 @@
-# Báo cáo kiểm thử – Sprint 0 → 9b
+# Báo cáo kiểm thử – Sprint 0 → 10
+
+## Sprint 10 – Nhập thư viện hàng loạt từ Excel (20/12/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ**. UI: `node apps/web/e2e/smoke.mjs` (bản build production) → **69/69 bước**, không lỗi console.
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck + Ruff | Đạt, 0 lỗi |
+| Unit – api (3 test mới: đọc số kiểu VN/quốc tế, ngày, tự nhận cột theo tiêu đề) + kiểm tra mọi route có khai báo quyền | **65/65** |
+| Unit – shared-types / calculation-engine / web | **49/49** · **65/65** · **10/10** |
+| Integration – API + PostgreSQL thật | **164/164** (6 test mới `library-import.e2e-spec.ts`: file mẫu không có dữ liệu mẫu; vật tư – xem trước không ghi, trùng mã bỏ qua & không ghi đè, trùng tên cho chọn, ô lỗi `#DIV/0!`, trùng mã trong file, tạo đơn vị mới, nhật ký có nguồn file/sheet/dòng, xác nhận 2 lần → 409; tiêu đề khác mẫu ở dòng 3 tự nhận + chọn lại cột + thiếu cột bắt buộc; NCC trùng MST, email sai; định mức phiên bản mới chưa xác nhận / giống hệt bỏ qua / loại sai / giá trị 0; đơn giá nhân công bắt buộc nguồn, “1.250.000”, ngày không có thật, hủy phiên, không đọc chéo loại) |
+| Document processor (Pytest) | **28/28** |
+| UI (Chrome headless) | **69/69 bước** (mới: nhập vật tư từ Excel trên trang Thư viện vật tư – xem trước 2 tạo mới / 2 lỗi, xác nhận, vật tư hiện trong danh sách; nút nhập Excel + file mẫu ở trang định mức, đơn giá nhân công, nhà cung cấp; BOQ chưa có import → hướng dẫn + nút đến Hồ sơ và bản vẽ) |
+
 
 ## Sprint 9b – Kết nối Anthropic Claude (20/12/2026)
 

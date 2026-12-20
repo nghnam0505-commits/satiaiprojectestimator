@@ -318,7 +318,28 @@ export function FromImportDialog({ open, onClose, projectId, onSaved }: { open: 
       <div className="space-y-3">
         <p className="text-xs text-slate-600">Chỉ dùng phiên import đã xác nhận. Mỗi dòng giữ nguồn: file, sheet, số dòng gốc. Giá vốn lấy từ báo giá trong thư viện khi cùng đơn vị tính – không dùng giá bán, giá thị trường.</p>
         {imports.isLoading && <Loading />}
-        {imports.data && confirmed.length === 0 && <Empty>Dự án chưa có phiên import Excel nào đã xác nhận.</Empty>}
+        {imports.data && confirmed.length === 0 && (
+          <div className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700" data-testid="from-import-empty">
+            <p className="font-medium text-amber-800">Dự án chưa có phiên import Excel nào đã xác nhận.</p>
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Mở trang dự án → mục <b>Hồ sơ và bản vẽ</b>, tải file bảng dự toán / báo giá (.xlsx).</li>
+              <li>Bấm nút <b>Import</b> trên file đó: chọn sheet, dòng tiêu đề, gán cột (tên, ĐVT, số lượng, đơn giá…) và xem trước.</li>
+              <li>Bấm <b>Xác nhận</b> để lưu phiên import.</li>
+              <li>Quay lại đây, bấm <b>Tạo từ import Excel</b> và chọn phiên vừa xác nhận.</li>
+            </ol>
+            {imports.data.some((b) => b.status === 'DRAFT') && (
+              <p>
+                Có {imports.data.filter((b) => b.status === 'DRAFT').length} phiên import đang <b>chờ xác nhận</b>:{' '}
+                {imports.data.filter((b) => b.status === 'DRAFT').slice(0, 3).map((b, i) => (
+                  <span key={b.id}>{i > 0 && ', '}<Link className="text-accent underline" href={`/imports/${b.id}`}>{b.fileName}</Link></span>
+                ))}
+              </p>
+            )}
+            <div className="flex justify-end">
+              <Link href={`/projects/${projectId}#ho-so`}><Button size="sm" type="button">Đến mục Hồ sơ và bản vẽ</Button></Link>
+            </div>
+          </div>
+        )}
         {confirmed.length > 0 && (
           <>
             <Field label="Phiên import">

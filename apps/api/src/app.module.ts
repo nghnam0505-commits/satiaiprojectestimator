@@ -9,6 +9,7 @@ import { DocumentsModule } from './documents/documents.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { MaterialsModule } from './materials/materials.module';
 import { ImportsModule } from './imports/imports.module';
+import { LibraryImportsModule } from './library-imports/library-imports.module';
 import { BoqModule } from './boq/boq.module';
 import { EstimatesModule } from './estimates/estimates.module';
 import { ExportsModule } from './exports/exports.module';
@@ -20,7 +21,7 @@ import { AuthModule } from './auth/auth.module';
 import { BackupModule } from './backup/backup.module';
 
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule, CustomersModule, ProjectsModule, DocumentsModule, DashboardModule, MaterialsModule, ImportsModule, BoqModule, EstimatesModule, ExportsModule, QuotationsModule, AiModule, DesignModule, CadModule, AuthModule, BackupModule],
+  imports: [PrismaModule, CommonModule, AuditModule, CustomersModule, ProjectsModule, DocumentsModule, DashboardModule, MaterialsModule, ImportsModule, LibraryImportsModule, BoqModule, EstimatesModule, ExportsModule, QuotationsModule, AiModule, DesignModule, CadModule, AuthModule, BackupModule],
   controllers: [HealthController],
 })
 export class AppModule {}

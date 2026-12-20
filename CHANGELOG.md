@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.0] – 20/12/2026 – Sprint 10: Nhập thư viện hàng loạt từ Excel
+- DB (migration `sprint10_library_imports`): bảng `library_import_batches`.
+- API: `/library-imports/{material|supplier|norm|labor-rate}` – file mẫu, xem trước (tự nhận cột theo tiêu đề, chọn lại cột/sheet/dòng tiêu đề), xác nhận trong một giao dịch, hủy. Không ghi đè: trùng mã vật tư / MST bỏ qua; định mức, đơn giá nhân công đổi giá trị → phiên bản mới chưa xác nhận. Kiểm tra từng dòng theo đúng quy tắc form nhập tay; đọc số kiểu Việt Nam, ngày dd/mm/yyyy; ô lỗi Excel báo lỗi.
+- Giao diện: nút “Nhập từ Excel” trên trang Thư viện vật tư, Nhà cung cấp, Thư viện định mức, Đơn giá nhân công (tải file mẫu, xem trước từng dòng, bỏ chọn dòng, “vẫn tạo mới” khi trùng tên, xác nhận). Bóc tách BOQ → “Tạo từ import Excel” khi chưa có phiên import: hướng dẫn từng bước, liệt kê phiên đang chờ xác nhận, nút đến mục Hồ sơ và bản vẽ.
+- Kiểm thử: thêm 3 unit, 6 integration, 3 bước UI.
+
 ## [0.9.1] – 20/12/2026 – Sprint 9b: Kết nối Anthropic Claude
 - DB (migration `sprint9b_anthropic_provider`): thêm giá trị `ANTHROPIC` cho `AiProviderCode`; provider “Anthropic Claude” tự tạo ở trạng thái TẮT khi khởi động.
 - API: bộ kết nối Claude dùng SDK chính thức `@anthropic-ai/sdk` (danh sách model kèm tên hiển thị và cửa sổ ngữ cảnh; Messages API; ảnh base64; không gửi `temperature`; `max_tokens` ≥ 16.000; bật dự phòng phía máy chủ `fallbacks: "default"` cho model hỗ trợ; xử lý Claude từ chối; dịch lỗi key sai / hết credit / 429 / mất kết nối / quá thời gian sang tiếng Việt, không lộ key). Chỉ dùng key lưu trong app.

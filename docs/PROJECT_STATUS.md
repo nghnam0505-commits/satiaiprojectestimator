@@ -1,6 +1,6 @@
 # Trạng thái dự án – SATI AI Project Estimator
 
-Cập nhật: 20/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 9 (đăng nhập, phân quyền, sao lưu) và 9b (kết nối Anthropic Claude) chờ review PR**
+Cập nhật: 20/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 10 – nhập thư viện hàng loạt từ Excel (chờ review PR)**
 
 ## 1. Module đã hoàn thành (đã kiểm thử)
 
@@ -52,11 +52,13 @@ Cập nhật: 20/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Spri
 | Sprint 9 – Đăng nhập | Tạo quản trị viên lần đầu trên trang đăng nhập (chỉ khi chưa ai có mật khẩu); mật khẩu ≥ 10 ký tự có chữ và số, băm scrypt; cookie phiên HttpOnly, SameSite=Lax (Secure khi dùng HTTPS); phiên hết hạn khi không dùng 12 giờ, tối đa 7 ngày; khóa 15 phút sau 5 lần sai; cùng thông báo cho sai email/sai mật khẩu; đổi mật khẩu đăng xuất các phiên khác; chặn request ghi từ trang web lạ | 7 e2e + 4 unit + UI |
 | Sprint 9 – Phân quyền theo vai trò | 7 vai trò (Quản trị, Quản lý dự án, Kỹ sư kỹ thuật, Dự toán viên, Mua hàng, Kế toán, Chỉ xem) × 31 quyền; kiểm tra ở máy chủ cho mọi API (route chưa khai báo quyền bị từ chối); duyệt BOQ/phương án/dự toán, phát hành báo giá, cấu hình AI, sao lưu theo quyền riêng; người không có `cost.read` không thấy giá vốn/lợi nhuận kể cả trên Tổng quan; quản lý người dùng (mật khẩu tạm bắt buộc đổi, ngừng tài khoản thu hồi phiên, không tự bỏ quyền quản trị) | e2e + UI |
 | Sprint 9 – Sao lưu / phục hồi | Bản sao lưu = database (pg_dump) + toàn bộ file + manifest (SHA-256, số bản ghi, migration); tạo tay trên giao diện hoặc tự động theo giờ; kiểm tra toàn vẹn; phục hồi bằng dòng lệnh (kiểm tra trước, tự sao lưu dữ liệu hiện tại, một giao dịch, giữ file cũ, đối chiếu số bản ghi) | 4 e2e + UI + chạy thật |
+| Sprint 9b – Anthropic Claude | Kết nối Claude bằng SDK chính thức trong Cấu hình AI (chưa thử với key thật) | 4 unit + 5 e2e |
+| Sprint 10 – Nhập thư viện từ Excel | Vật tư, nhà cung cấp, định mức, đơn giá nhân công: file mẫu, tự nhận cột, xem trước từng dòng, xác nhận một lần, không ghi đè, định mức/đơn giá đổi giá trị → phiên bản mới chờ xác nhận | 3 unit + 6 e2e + UI |
 | Audit trail | Ghi before/after cho tạo/sửa/xóa/đổi trạng thái/tải tài liệu, xem trên trang dự án | Integration |
 
 ## 2. Module đang thực hiện
 
-Không có. Sprint 2–8 đã merge vào `main` (PR #1–#7). Sprint 9 (nhánh `sprint-9-auth`) và Sprint 9b – kết nối Anthropic Claude (nhánh `sprint-9b-claude`, dựa trên Sprint 9) chờ review. Claude mới kiểm thử bằng máy chủ giả lập; **chưa thử với key thật** (cần người dùng nhập key trên máy SatiGroup – AI_PROVIDER_GUIDE.md §7).
+Không có. Sprint 2–9b đã merge vào `main` (PR #1–#9). Sprint 10 – nhập thư viện từ Excel (nhánh `sprint-10-bulk-import`) chờ review. Claude mới kiểm thử bằng máy chủ giả lập; **chưa thử với key thật** (cần người dùng nhập key trên máy SatiGroup – AI_PROVIDER_GUIDE.md §7).
 
 ## 3. Module chưa thực hiện
 
