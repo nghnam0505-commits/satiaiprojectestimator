@@ -1,0 +1,27 @@
+# Bổ sung cho docker-compose.yml khi chạy trên VPS chung với PMS, dưới https://pms.satigroup.vn/du-toan
+# Chạy:  docker compose -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml up -d --build
+# Các cổng chỉ mở trên 127.0.0.1 và đổi số để không trùng với PMS; Nginx của VPS chuyển tiếp vào.
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:${ESTIMATOR_DB_PORT:-5433}:5432"
+
+  document-processor:
+    ports: !override
+      - "127.0.0.1:${ESTIMATOR_DOCPROC_PORT:-8101}:8001"
+
+  api:
+    environment:
+      CORS_ORIGIN: ${PUBLIC_ORIGIN:-https://pms.satigroup.vn}
+      COOKIE_SECURE: "true"
+      COOKIE_PATH: ${BASE_PATH:-/du-toan}
+    ports: !override
+      - "127.0.0.1:${ESTIMATOR_API_PORT:-4100}:4000"
+
+  web:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_ORIGIN:-https://pms.satigroup.vn}${BASE_PATH:-/du-toan}/api
+        NEXT_PUBLIC_BASE_PATH: ${BASE_PATH:-/du-toan}
+    ports: !override
+      - "127.0.0.1:${ESTIMATOR_WEB_PORT:-3100}:3000"

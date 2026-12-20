@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { KeyRound, LogOut } from 'lucide-react';
 import { hasPermission } from '@sati/shared-types';
-import { api } from '@/lib/api';
+import { api, withBase } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { NAV } from '@/lib/modules';
 import { cn } from '@/lib/utils';
@@ -13,7 +13,7 @@ export function Sidebar() {
   const me = useMe();
   const logout = async () => {
     await api('/auth/logout', { method: 'POST', json: {} }).catch(() => undefined);
-    window.location.assign('/login');
+    window.location.assign(withBase('/login'));
   };
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-navy text-navy-100">

@@ -3,6 +3,21 @@
  */
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
+/** Đường dẫn con khi chạy chung domain với hệ thống khác (VD: /du-toan). Rỗng = chạy ở gốc. */
+export const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
+
+/** Thêm BASE_PATH cho điều hướng toàn trang (window.location); <Link>/router đã tự thêm. */
+export function withBase(path: string) {
+  return `${BASE_PATH}${path}`;
+}
+
+/** Đường dẫn trang hiện tại, đã bỏ BASE_PATH (để so sánh với route nội bộ). */
+export function currentPath() {
+  const p = window.location.pathname;
+  if (BASE_PATH && (p === BASE_PATH || p.startsWith(`${BASE_PATH}/`))) return p.slice(BASE_PATH.length) || '/';
+  return p;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -20,11 +35,11 @@ export const PUBLIC_PATHS = ['/login'];
 
 function redirectOnAuthError(status: number, body: Record<string, unknown> | null) {
   if (typeof window === 'undefined') return;
-  const here = window.location.pathname;
+  const here = currentPath();
   if (status === 401 && !PUBLIC_PATHS.includes(here)) {
-    window.location.assign(`/login?next=${encodeURIComponent(here + window.location.search)}`);
+    window.location.assign(withBase(`/login?next=${encodeURIComponent(here + window.location.search)}`));
   } else if (status === 403 && body?.code === 'PASSWORD_CHANGE_REQUIRED' && here !== '/account') {
-    window.location.assign('/account?required=1');
+    window.location.assign(withBase('/account?required=1'));
   }
 }
 
