@@ -18,6 +18,7 @@ import { Table, Td, Th } from '@/components/ui/table';
 import { Empty, ErrorBox, Loading } from '@/components/ui/states';
 import { MaterialForm } from '@/components/material-form';
 import { PriceStatus } from '@/components/price-status';
+import { LibraryImportButton } from '@/components/library-import-dialog';
 
 function MaterialsInner() {
   const router = useRouter();
@@ -37,11 +38,13 @@ function MaterialsInner() {
       <PageHeader
         title="Thư viện vật tư"
         description="Danh mục vật tư, thiết bị, nhân công dùng chung cho mọi dự án"
-        actions={<Button variant="accent" onClick={() => setCreating(true)}>+ Thêm vật tư</Button>}
+        actions={
+          <>
+            <LibraryImportButton kind="MATERIAL" invalidate={['materials', 'units']} note="Nhập danh mục vật tư (không kèm giá). Giá vốn nhập qua báo giá nhà cung cấp, hoặc import bảng dự toán/báo giá trong Hồ sơ dự án." />
+            <Button variant="accent" onClick={() => setCreating(true)}>+ Thêm vật tư</Button>
+          </>
+        }
       />
-      <p className="mb-3 text-xs text-slate-500">
-        Nhập vật tư hàng loạt từ file Excel: mở dự án → Hồ sơ và bản vẽ → nút <b>Import</b> trên file .xlsx (có mapping cột, xem trước và xác nhận trước khi lưu).
-      </p>
       <Card>
         <div className="grid gap-2 p-3 md:grid-cols-4">
           <Input placeholder="Tìm theo tên (không dấu), mã, model, thương hiệu..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />

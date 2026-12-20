@@ -144,6 +144,11 @@ Thông tin doanh nghiệp lưu ở `system_settings` khóa `company` và `compan
 
 Sao lưu không dùng bảng: mỗi bản là một thư mục trong `BACKUP_ROOT` có `manifest.json` (SHA-256 từng file, số bản ghi, migration); nhật ký tạo/kiểm tra/xóa ghi vào `audit_logs` (`entity_type = backup`).
 
+## 2j. Bảng Sprint 9b–10
+
+- Migration `sprint9b_anthropic_provider`: thêm `ANTHROPIC` vào enum `AiProviderCode`.
+- Migration `sprint10_library_imports`: bảng `library_import_batches` (loại MATERIAL/SUPPLIER/NORM/LABOR_RATE, trạng thái DRAFT/CONFIRMED/CANCELLED, tên file, SHA-256, sheet, dòng tiêu đề, mapping cột, các dòng xem trước dạng JSON, tóm tắt, kết quả sau xác nhận, người tạo/xác nhận). Bản ghi thư viện tạo ra ghi nhật ký `audit_logs` kèm nguồn “Nhập Excel <file> / sheet / dòng” và `libraryImportId`.
+
 ## 3. Thiết kế các nhóm bảng cho sprint sau
 
 Các bảng dưới đây đã được thiết kế, sẽ tạo bằng migration ở sprint tương ứng (không tạo sớm để tránh schema chưa được kiểm thử).

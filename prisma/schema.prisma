@@ -1653,3 +1653,41 @@ model CadAnalysis {
   @@index([documentId, documentVersionNo])
   @@map("cad_analyses")
 }
+
+enum LibraryImportKind {
+  MATERIAL
+  SUPPLIER
+  NORM
+  LABOR_RATE
+}
+
+enum LibraryImportStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+/// Nhập hàng loạt thư viện từ Excel (Sprint 10). Bản xem trước lưu ở rows (JSON); chỉ ghi vào thư viện khi người dùng xác nhận.
+model LibraryImportBatch {
+  id          String              @id @default(uuid()) @db.Uuid
+  kind        LibraryImportKind
+  status      LibraryImportStatus @default(DRAFT)
+  fileName    String              @map("file_name") @db.VarChar(255)
+  sha256      String              @db.VarChar(64)
+  sheetName   String              @map("sheet_name") @db.VarChar(100)
+  headerRow   Int                 @map("header_row")
+  /// { field: "A" }
+  mapping     Json
+  /// Các dòng đã phân tích: số dòng Excel, giá trị, lỗi, cảnh báo, hành động đề xuất
+  rows        Json
+  summary     Json
+  /// Kết quả sau khi xác nhận (số tạo mới, phiên bản mới, bỏ qua, id bản ghi)
+  result      Json?
+  createdBy   String?             @map("created_by") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  confirmedBy String?             @map("confirmed_by") @db.Uuid
+  confirmedAt DateTime?           @map("confirmed_at") @db.Timestamptz(6)
+
+  @@index([kind, createdAt])
+  @@map("library_import_batches")
+}

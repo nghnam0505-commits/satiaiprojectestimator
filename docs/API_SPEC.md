@@ -209,6 +209,19 @@ API Key chỉ được gửi lên, **không bao giờ trả về**. AI chỉ đ�
 
 Phục hồi không có API – dùng `node apps/api/dist/backup/cli.js restore <tên> --yes` khi đã dừng ứng dụng.
 
+## Sprint 10 – Nhập thư viện từ Excel
+
+`<loại>` = `material`, `supplier` (quyền `material.read` / `material.write`), `norm`, `labor-rate` (quyền `cost.read` / `library.write`).
+
+| Phương thức | Đường dẫn | Mô tả |
+|---|---|---|
+| GET | `/library-imports/<loại>/template` | File mẫu .xlsx (sheet Dữ liệu chỉ tiêu đề + sheet Hướng dẫn) |
+| GET | `/library-imports/<loại>` | 50 phiên nhập gần nhất |
+| POST | `/library-imports/<loại>/preview` | multipart: `file` (.xlsx/.xlsm ≤ 10 MB), `headerRow` (mặc định 1), `sheetName`, `mapping` (JSON `{trường: "A"}`, trống = tự nhận). Trả phiên DRAFT + `rows` (giá trị, lỗi, cảnh báo, `action` CREATE/NEW_VERSION/SKIP/ERROR, `reason`, `canForceCreate`), `summary`, `sheets`, `headers`. Thiếu cột bắt buộc → phiên CANCELLED, `summary.missingRequired`. **Không ghi vào thư viện.** |
+| GET | `/library-imports/<loại>/:id` | Xem phiên |
+| POST | `/library-imports/<loại>/:id/confirm` | `{ excludeRows: number[], forceCreateRows: number[] }` → ghi trong một giao dịch; 409 nếu đã xác nhận/hủy; 400 nếu không còn dòng nào hoặc chọn “vẫn tạo” cho dòng không được phép |
+| POST | `/library-imports/<loại>/:id/cancel` | Hủy phiên nháp |
+
 ## Document processor (nội bộ, cổng 8001)
 - `POST /excel/rows` (multipart: file, sheet, start_row, end_row?, columns?) – trả `{rows: [{row, cells: {A: {v, t: n|s|b|d|e, f, err?, noCache?}}}]}`
 | Method | Path | Mô tả |

@@ -11,6 +11,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Table, Td, Th } from '@/components/ui/table';
 import { Empty, ErrorBox, Loading } from '@/components/ui/states';
 import { SupplierForm } from '@/components/supplier-form';
+import { LibraryImportButton } from '@/components/library-import-dialog';
 
 export default function SuppliersPage() {
   const router = useRouter();
@@ -19,7 +20,7 @@ export default function SuppliersPage() {
   const { data, isLoading, error } = useSuppliers(search);
   return (
     <div>
-      <PageHeader title="Nhà cung cấp" description="Danh mục nhà cung cấp và báo giá" actions={<Button variant="accent" onClick={() => setCreating(true)}>+ Thêm nhà cung cấp</Button>} />
+      <PageHeader title="Nhà cung cấp" description="Danh mục nhà cung cấp và báo giá" actions={<><LibraryImportButton kind="SUPPLIER" invalidate={['suppliers']} /><Button variant="accent" onClick={() => setCreating(true)}>+ Thêm nhà cung cấp</Button></>} />
       <Card>
         <div className="p-3"><Input placeholder="Tìm theo tên, mã, MST, điện thoại..." value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-md" /></div>
         {isLoading && <Loading />}
