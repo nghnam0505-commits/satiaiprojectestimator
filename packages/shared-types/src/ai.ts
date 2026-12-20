@@ -3,6 +3,7 @@ import { z } from 'zod';
 const toNull = (v: unknown) => (v === '' || v === undefined ? null : v);
 
 export const AI_PROVIDERS = {
+  ANTHROPIC: { name: 'Anthropic Claude', defaultBaseUrl: 'https://api.anthropic.com', needsKey: true, external: true },
   GEMINI: { name: 'Google Gemini', defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta', needsKey: true, external: true },
   GROQ: { name: 'Groq', defaultBaseUrl: 'https://api.groq.com/openai/v1', needsKey: true, external: true },
   OLLAMA: { name: 'Ollama (chạy trên máy)', defaultBaseUrl: 'http://localhost:11434/v1', needsKey: false, external: false },

@@ -111,6 +111,58 @@ describe('adapters (fetch giả lập)', () => {
     respond(200, { choices: [{ message: { content: '' } }] });
     await expect(adapters.chat(oa, 'm', req)).rejects.toMatchObject({ code: 'BAD_RESPONSE' });
   });
+
+  describe('Anthropic Claude (SDK chính thức)', () => {
+    const an: AiProviderConn = { code: 'ANTHROPIC', baseUrl: 'https://a.test/v1/', apiKey: KEY, timeoutMs: 5000 };
+    const msg = (extra: Record<string, unknown>) => ({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-x', stop_sequence: null, usage: { input_tokens: 20, output_tokens: 5 }, ...extra });
+    const anRespond = (status: number, body: unknown) => {
+      global.fetch = jest.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        calls.push({ url: String(url), init: init ?? {} });
+        return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+      }) as typeof fetch;
+    };
+    const sentBody = () => JSON.parse(String(calls[calls.length - 1].init.body));
+
+    it('gửi đúng địa chỉ, không gửi temperature, ảnh base64, max_tokens tối thiểu; đọc chữ và token', async () => {
+      anRespond(200, msg({ content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: '{"a":1}' }], stop_reason: 'end_turn' }));
+      const r = await adapters.chat(an, 'claude-x', req);
+      expect(r).toMatchObject({ text: '{"a":1}', inputTokens: 20, outputTokens: 5 });
+      expect(calls[0].url).toBe('https://a.test/v1/messages');
+      const b = sentBody();
+      expect(b.temperature).toBeUndefined();
+      expect(b.max_tokens).toBeGreaterThanOrEqual(16000);
+      expect(b.system).toMatch(/^SYS/);
+      expect(b.system).toMatch(/JSON/);
+      expect(b.messages[0].content).toEqual([{ type: 'text', text: 'Xin chào' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } }]);
+      expect(b.fallbacks).toBeUndefined();
+    });
+
+    it('model hỗ trợ dự phòng phía máy chủ → bật fallbacks "default"', async () => {
+      anRespond(200, msg({ content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' }));
+      await adapters.chat(an, 'claude-opus-5-5', { ...req, json: false });
+      expect(sentBody().fallbacks).toBe('default');
+      expect(String(new Headers(calls[0].init.headers as HeadersInit).get('anthropic-beta'))).toContain('server-side-fallback-2026-07-01');
+    });
+
+    it('từ chối → BAD_REQUEST có lý do; hết credit → QUOTA; 429 → RATE_LIMIT; key không lộ', async () => {
+      anRespond(200, msg({ content: [], stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'cyber', explanation: null } }));
+      await expect(adapters.chat(an, 'claude-x', req)).rejects.toMatchObject({ code: 'BAD_REQUEST', message: expect.stringMatching(/từ chối/) });
+      anRespond(400, { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } });
+      await expect(adapters.chat(an, 'claude-x', req)).rejects.toMatchObject({ code: 'QUOTA' });
+      anRespond(429, { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } });
+      await expect(adapters.chat(an, 'claude-x', req)).rejects.toMatchObject({ code: 'RATE_LIMIT' });
+      anRespond(401, { type: 'error', error: { type: 'authentication_error', message: `invalid x-api-key ${KEY}` } });
+      const e = (await adapters.listModels(an).catch((x) => x)) as AiCallError;
+      expect(e).toMatchObject({ code: 'AUTH' });
+      expect(e.message).not.toContain(KEY);
+    });
+
+    it('danh sách model: tên hiển thị và cửa sổ ngữ cảnh', async () => {
+      anRespond(200, { data: [{ type: 'model', id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5', created_at: '2026-01-01T00:00:00Z', max_input_tokens: 1000000 }], has_more: false, first_id: 'claude-haiku-5-5', last_id: 'claude-haiku-5-5' });
+      expect(await adapters.listModels(an)).toEqual([{ id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', contextWindow: 1000000 }]);
+      expect(calls[0].url).toContain('https://a.test/v1/models');
+    });
+  });
 });
 
 describe('xử lý kết quả AI', () => {

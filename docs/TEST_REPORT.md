@@ -1,4 +1,19 @@
-# Báo cáo kiểm thử – Sprint 0 → 9
+# Báo cáo kiểm thử – Sprint 0 → 9b
+
+## Sprint 9b – Kết nối Anthropic Claude (20/12/2026)
+
+Lệnh tổng: `SATI_SAMPLE_XLSX=<file mẫu> ./scripts/check-all.sh` → **đạt toàn bộ** (exit 0). UI: `node apps/web/e2e/smoke.mjs` (bản build production) → **đạt toàn bộ**, không lỗi console.
+
+| Nhóm | Kết quả |
+|---|---|
+| Lint + typecheck + Ruff | Đạt, 0 lỗi |
+| Unit – api (4 test mới cho bộ kết nối Claude: địa chỉ `/v1/messages`, không gửi `temperature`, `max_tokens` ≥ 16.000, ảnh base64, chỉ dẫn JSON; bật `fallbacks: "default"` + beta header cho model hỗ trợ; từ chối → lỗi rõ; hết credit → QUOTA; 429 → RATE_LIMIT; key sai → AUTH không lộ key; danh sách model) | **62/62** |
+| Unit – shared-types / calculation-engine / web | **49/49** · **65/65** · **10/10** |
+| Integration – API + PostgreSQL thật | **158/158** (5 test mới: kiểm tra kết nối key sai/đúng qua SDK chính thức; hỏi đáp qua Claude, 429 → model dự phòng, ghi nhật ký token; phân tích yêu cầu JSON; hết credit; Claude từ chối) |
+| Document processor (Pytest) | **28/28** |
+| UI | Thẻ “Anthropic Claude” hiện trong Cấu hình AI, mặc định tắt, địa chỉ `https://api.anthropic.com` |
+| Nhà cung cấp thật | **Chưa kiểm thử** – cần key thật; làm theo `docs/AI_PROVIDER_GUIDE.md` §7 trên máy của SatiGroup |
+
 
 ## Sprint 9 – Đăng nhập, phân quyền, sao lưu/phục hồi, đóng gói (10/12/2026)
 

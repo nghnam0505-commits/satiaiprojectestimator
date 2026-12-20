@@ -268,7 +268,7 @@ export interface QuotationListItem {
 }
 
 // ───────── Sprint 6: AI ─────────
-export type AiProviderCode = 'GEMINI' | 'GROQ' | 'OLLAMA' | 'OPENAI';
+export type AiProviderCode = 'ANTHROPIC' | 'GEMINI' | 'GROQ' | 'OLLAMA' | 'OPENAI';
 export interface AiModel {
   id: string; providerId: string; modelId: string; displayName: string | null; supportsVision: boolean; supportsJson: boolean; supportsReasoning: boolean;
   contextWindow: number | null; priceInPerMTok: string | null; priceOutPerMTok: string | null; capabilityVerified: boolean; source: string; isActive: boolean;

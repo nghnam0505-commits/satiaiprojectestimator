@@ -1,6 +1,7 @@
 /**
  * Provider Adapter – mỗi nhà cung cấp một adapter, cùng một giao diện.
- * OpenAI, Groq, Ollama dùng chuẩn OpenAI-compatible (/models, /chat/completions); Gemini dùng REST generateContent.
+ * OpenAI, Groq, Ollama dùng chuẩn OpenAI-compatible (/models, /chat/completions); Gemini dùng REST generateContent;
+ * Anthropic Claude dùng SDK chính thức (anthropic-adapter.ts).
  */
 export type AiPart = { type: 'text'; text: string } | { type: 'image'; mime: string; data: string };
 export interface AiChatRequest {
@@ -12,7 +13,7 @@ export interface AiChatRequest {
 }
 export interface AiChatResult { text: string; inputTokens: number | null; outputTokens: number | null }
 export interface AiRemoteModel { id: string; name?: string | null; contextWindow?: number | null }
-export interface AiProviderConn { code: 'GEMINI' | 'GROQ' | 'OLLAMA' | 'OPENAI'; baseUrl: string; apiKey: string | null; timeoutMs: number }
+export interface AiProviderConn { code: 'ANTHROPIC' | 'GEMINI' | 'GROQ' | 'OLLAMA' | 'OPENAI'; baseUrl: string; apiKey: string | null; timeoutMs: number }
 
 export type AiErrorCode = 'AUTH' | 'QUOTA' | 'RATE_LIMIT' | 'TIMEOUT' | 'NETWORK' | 'SERVER' | 'BAD_REQUEST' | 'BAD_RESPONSE' | 'NOT_CONFIGURED' | 'OVER_LIMIT' | 'NO_VISION';
 export const AI_ERROR_TEXT: Record<AiErrorCode, string> = {
@@ -140,8 +141,14 @@ export async function gmChat(conn: AiProviderConn, model: string, req: AiChatReq
 }
 
 export const adapters = {
-  listModels: (conn: AiProviderConn) => (conn.code === 'GEMINI' ? gmListModels(conn) : oaListModels(conn)),
-  chat: (conn: AiProviderConn, model: string, req: AiChatRequest) => (conn.code === 'GEMINI' ? gmChat(conn, model, req) : oaChat(conn, model, req)),
+  listModels: async (conn: AiProviderConn) => {
+    if (conn.code === 'ANTHROPIC') return (await import('./anthropic-adapter')).anListModels(conn);
+    return conn.code === 'GEMINI' ? gmListModels(conn) : oaListModels(conn);
+  },
+  chat: async (conn: AiProviderConn, model: string, req: AiChatRequest) => {
+    if (conn.code === 'ANTHROPIC') return (await import('./anthropic-adapter')).anChat(conn, model, req);
+    return conn.code === 'GEMINI' ? gmChat(conn, model, req) : oaChat(conn, model, req);
+  },
 };
 
 /** Lấy khối JSON từ câu trả lời (model có thể bọc trong ```json … ```). */
