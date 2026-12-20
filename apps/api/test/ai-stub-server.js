@@ -1,6 +1,7 @@
 /**
  * Máy chủ AI GIẢ LẬP chỉ dùng cho kiểm thử (e2e + smoke) – KHÔNG phải AI thật, không dùng trong sản phẩm.
- * Mô phỏng 2 kiểu API: OpenAI-compatible (/oa/v1) và Google Gemini (/gm/v1beta).
+ * Mô phỏng 3 kiểu API: OpenAI-compatible (/oa/v1), Google Gemini (/gm/v1beta), Anthropic Messages (/an/v1).
+ * Anthropic: stub-refusal → stop_reason "refusal"; stub-quota → 400 hết credit; gửi temperature → 400 (như model Claude hiện hành).
  * Model đặc biệt: stub-ratelimit → 429 (để kiểm tra chuyển model dự phòng), stub-quota → 429 hết quota.
  * Chạy độc lập: node test/ai-stub-server.js <port> <apiKey>
  */
@@ -100,6 +101,31 @@ function startStub(port = 0, apiKey = 'sk-stub-key-0001') {
           const lastUser = [...json.contents].reverse().find((c) => c.role === 'user');
           const parts = lastUser.parts.map((p) => (p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image' }));
           return send(200, { candidates: [{ content: { parts: [{ text: answer(system, parts) }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: Math.ceil(body.length / 4), candidatesTokenCount: 40 } });
+        }
+      }
+      // Anthropic Messages API
+      if (url.pathname.startsWith('/an/v1/')) {
+        const anErr = (status, type, message) => send(status, { type: 'error', error: { type, message } });
+        // SDK chính thức gửi key ở "Authorization: Bearer"; API cũng nhận header x-api-key
+        const anKey = req.headers['x-api-key'] ?? (req.headers.authorization ?? '').replace(/^Bearer /, '');
+        if (anKey !== apiKey) return anErr(401, 'authentication_error', 'invalid x-api-key');
+        if (!req.headers['anthropic-version']) return anErr(400, 'invalid_request_error', 'anthropic-version header is required');
+        if (url.pathname === '/an/v1/models') {
+          return send(200, { data: MODELS.map((id) => ({ type: 'model', id, display_name: `Stub ${id}`, created_at: '2026-01-01T00:00:00Z', max_input_tokens: 200000, max_tokens: 64000 })), has_more: false, first_id: MODELS[0], last_id: MODELS[MODELS.length - 1] });
+        }
+        if (url.pathname === '/an/v1/messages' && req.method === 'POST') {
+          if (json.temperature !== undefined) return anErr(400, 'invalid_request_error', 'temperature is not supported for this model');
+          if (json.model === 'stub-ratelimit') return anErr(429, 'rate_limit_error', 'Number of request tokens has exceeded your rate limit');
+          if (json.model === 'stub-quota') return anErr(400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API.');
+          const usage = { input_tokens: Math.ceil(body.length / 4), output_tokens: 30 };
+          const base = { id: 'msg_stub', type: 'message', role: 'assistant', model: json.model, stop_sequence: null, usage };
+          if (json.model === 'stub-refusal') return send(200, { ...base, content: [], stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'cyber', explanation: null } });
+          const lastUser = [...json.messages].reverse().find((m) => m.role === 'user');
+          const content = typeof lastUser.content === 'string' ? [{ type: 'text', text: lastUser.content }] : lastUser.content;
+          const parts = content.map((p) => (p.type === 'text' ? { type: 'text', text: p.text } : { type: 'image' }));
+          if (parts.some((p) => p.type === 'image') && json.model !== 'stub-vision') return anErr(400, 'invalid_request_error', 'model does not support images');
+          const system = typeof json.system === 'string' ? json.system : (json.system ?? []).map((b) => b.text).join('');
+          return send(200, { ...base, content: [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'text', text: answer(system, parts) }], stop_reason: 'end_turn' });
         }
       }
       send(404, { error: { message: `stub: không có ${req.method} ${url.pathname}` } });

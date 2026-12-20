@@ -698,6 +698,10 @@ try {
       aiRestore = { groq: { enabled: g.enabled, baseUrl: g.baseUrl, monthlyTokenLimit: g.monthlyTokenLimit, blockOverLimit: g.blockOverLimit }, hadKey: g.hasApiKey, routing: before.routing };
       if (g.hasApiKey) throw new Error('Groq đã có API Key thật trong database này – không chạy bước AI để tránh ghi đè');
       await page.goto(`${BASE}/ai-config`);
+      // Sprint 9b: thẻ Anthropic Claude có sẵn, mặc định tắt, địa chỉ API chính thức
+      const an = page.getByTestId('provider-ANTHROPIC');
+      await an.getByText('Anthropic Claude').first().waitFor();
+      if ((await an.getByLabel('Địa chỉ API Anthropic Claude').inputValue()) !== 'https://api.anthropic.com') throw new Error('Địa chỉ API mặc định của Anthropic sai');
       const card = page.getByTestId('provider-GROQ');
       await card.getByLabel('Địa chỉ API Groq').fill(`${AI_STUB}/oa/v1`);
       await card.getByLabel('API Key Groq').fill(AI_STUB_KEY);

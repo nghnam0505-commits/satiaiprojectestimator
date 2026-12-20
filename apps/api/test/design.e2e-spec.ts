@@ -54,7 +54,7 @@ describe('Sprint 7 – Đơn giá nhân công, phương án thiết kế, OCR', 
     prisma = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL_TEST } } });
 
     // Cấu hình AI giả lập (key mã hóa bằng APP_ENCRYPTION_KEY của lần chạy này)
-    for (const code of ['GEMINI', 'OLLAMA', 'OPENAI']) {
+    for (const code of ['GEMINI', 'OLLAMA', 'OPENAI', 'ANTHROPIC']) {
       const p = await prisma.aiProvider.findUnique({ where: { code: code as never } });
       if (p?.enabled) await prisma.aiProvider.update({ where: { code: code as never }, data: { enabled: false } });
     }

@@ -1338,6 +1338,7 @@ enum AiProviderCode {
   GROQ
   OLLAMA
   OPENAI
+  ANTHROPIC // Sprint 9b — thêm sau, giữ đúng thứ tự giá trị enum trong PostgreSQL
 }
 
 enum AiCallStatus {

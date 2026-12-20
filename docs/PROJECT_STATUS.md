@@ -1,6 +1,6 @@
 # Trạng thái dự án – SATI AI Project Estimator
 
-Cập nhật: 10/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 9 đã xong đăng nhập, phân quyền, sao lưu/phục hồi (chờ review PR)**
+Cập nhật: 20/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Sprint 9 (đăng nhập, phân quyền, sao lưu) và 9b (kết nối Anthropic Claude) chờ review PR**
 
 ## 1. Module đã hoàn thành (đã kiểm thử)
 
@@ -56,7 +56,7 @@ Cập nhật: 10/12/2026 · Giai đoạn: Phase 1 · Sprint hiện tại: **Spri
 
 ## 2. Module đang thực hiện
 
-Không có. Sprint 2–8 đã merge vào `main` (PR #1–#7). Sprint 9 (nhánh `sprint-9-auth`) chờ review.
+Không có. Sprint 2–8 đã merge vào `main` (PR #1–#7). Sprint 9 (nhánh `sprint-9-auth`) và Sprint 9b – kết nối Anthropic Claude (nhánh `sprint-9b-claude`, dựa trên Sprint 9) chờ review. Claude mới kiểm thử bằng máy chủ giả lập; **chưa thử với key thật** (cần người dùng nhập key trên máy SatiGroup – AI_PROVIDER_GUIDE.md §7).
 
 ## 3. Module chưa thực hiện
 
