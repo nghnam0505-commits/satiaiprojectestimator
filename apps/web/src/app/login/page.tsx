@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { LogIn, ShieldCheck } from 'lucide-react';
 import { loginSchema, setupSchema, PASSWORD_MIN } from '@sati/shared-types';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, withBase } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
@@ -42,7 +42,7 @@ function LoginInner() {
     setBusy(true);
     try {
       await api(setup ? '/auth/setup' : '/auth/login', { method: 'POST', json: parsed.data });
-      window.location.assign(next); // tải lại toàn trang để xóa dữ liệu phiên trước
+      window.location.assign(withBase(next)); // tải lại toàn trang để xóa dữ liệu phiên trước
     } catch (err) {
       setError(err);
       if (err instanceof ApiError && err.status === 409) void status.refetch();

@@ -18,6 +18,8 @@ const envSchema = z.object({
   SESSION_MAX_DAYS: z.coerce.number().min(0.1).max(90).default(7),
   /** true khi chạy sau HTTPS (cookie chỉ gửi qua HTTPS) */
   COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** Đường dẫn cookie phiên. Khi chạy chung domain với PMS dưới /du-toan, đặt /du-toan để không lẫn cookie */
+  COOKIE_PATH: z.string().startsWith('/').default('/'),
   LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(50).default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
   /** Sprint 9 – sao lưu */

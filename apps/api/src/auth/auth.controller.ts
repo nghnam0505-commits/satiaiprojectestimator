@@ -11,7 +11,7 @@ type AuthedRequest = Request & { user: RequestUser };
 const meta = (req: Request) => ({ ip: req.ip, userAgent: req.headers['user-agent'] });
 
 function setCookie(res: Response, token: string, maxAgeSec: number) {
-  res.cookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: loadEnv().COOKIE_SECURE, path: '/', maxAge: maxAgeSec * 1000 });
+  res.cookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: loadEnv().COOKIE_SECURE, path: loadEnv().COOKIE_PATH, maxAge: maxAgeSec * 1000 });
 }
 
 @Controller('auth')
@@ -54,7 +54,7 @@ export class AuthController {
   @HttpCode(200)
   async logout(@Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(req.user);
-    res.clearCookie(SESSION_COOKIE, { path: '/' });
+    res.clearCookie(SESSION_COOKIE, { path: loadEnv().COOKIE_PATH });
     return { ok: true };
   }
 

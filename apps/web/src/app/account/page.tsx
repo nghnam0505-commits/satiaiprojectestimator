@@ -3,7 +3,7 @@ import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { KeyRound } from 'lucide-react';
 import { changePasswordSchema, PASSWORD_MIN } from '@sati/shared-types';
-import { api } from '@/lib/api';
+import { api, withBase } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -36,7 +36,7 @@ function AccountInner() {
       await api('/auth/password', { method: 'POST', json: parsed.data });
       setForm({ currentPassword: '', newPassword: '', confirm: '' });
       setDone(true);
-      if (required) window.location.assign('/');
+      if (required) window.location.assign(withBase('/'));
     } catch (err) {
       setError(err);
     } finally {
