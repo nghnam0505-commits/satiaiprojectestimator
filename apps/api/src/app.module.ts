@@ -16,9 +16,11 @@ import { QuotationsModule } from './quotations/quotations.module';
 import { AiModule } from './ai/ai.module';
 import { DesignModule } from './design/design.module';
 import { CadModule } from './cad/cad.module';
+import { AuthModule } from './auth/auth.module';
+import { BackupModule } from './backup/backup.module';
 
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule, CustomersModule, ProjectsModule, DocumentsModule, DashboardModule, MaterialsModule, ImportsModule, BoqModule, EstimatesModule, ExportsModule, QuotationsModule, AiModule, DesignModule, CadModule],
+  imports: [PrismaModule, CommonModule, AuditModule, CustomersModule, ProjectsModule, DocumentsModule, DashboardModule, MaterialsModule, ImportsModule, BoqModule, EstimatesModule, ExportsModule, QuotationsModule, AiModule, DesignModule, CadModule, AuthModule, BackupModule],
   controllers: [HealthController],
 })
 export class AppModule {}

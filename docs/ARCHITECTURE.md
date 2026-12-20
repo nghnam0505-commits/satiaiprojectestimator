@@ -89,7 +89,7 @@ Thư viện dự kiến cho các sprint sau: `exceljs` (xuất XLSX, S5), `docx`
 6. **Sinh mã nguyên tử** (`code_sequences`, `INSERT … ON CONFLICT`) – không trùng mã khi tạo đồng thời (đã có test).
 7. **Khóa lạc quan** khi đổi trạng thái và khi tạo phiên bản tài liệu.
 8. **Tiền tệ**: lưu `Decimal(20,4)`, truyền qua API dạng chuỗi, hiển thị bằng định dạng chuỗi (không `Number()`).
-9. **Bảo mật Phase 1**: chưa có đăng nhập ⇒ API, Web, DB chỉ bind `127.0.0.1`. Frontend không chứa khóa bí mật. Phân quyền (roles/permissions) đã có bảng và seed, sẽ kiểm tra ở backend khi bật đăng nhập.
+9. **Bảo mật Phase 1** (Sprint 9): đăng nhập bằng cookie phiên HttpOnly (mã phiên chỉ lưu dạng SHA-256), mật khẩu scrypt, khóa tạm khi sai nhiều lần. `AuthGuard` toàn cục: mọi route phải khai báo quyền (`@Perm`) hoặc `@Public` – route thiếu khai báo bị từ chối. Người dùng hiện tại nằm trong AsyncLocalStorage để ghi audit. Frontend không chứa khóa bí mật, chỉ ẩn mục theo quyền; backend luôn kiểm tra lại. Cổng mặc định chỉ bind `127.0.0.1`.
 10. **Background job**: Phase 1 xử lý tài liệu đồng bộ qua document-processor với timeout 120 giây; khi có tác vụ nặng (OCR, CAD, AI) sẽ thêm bảng `jobs` + worker trong backend, chỉ dùng Redis/BullMQ khi thực sự cần.
 
 ## 6. Luồng nghiệp vụ và trạng thái dự án

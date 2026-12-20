@@ -45,4 +45,4 @@ pnpm --filter @sati/web test:ui   # kiểm thử thao tác trên Chrome (cần A
 Các tài liệu BACKUP_RESTORE, SOFTWARE_REQUIREMENTS, DEPLOYMENT sẽ được tạo ở Sprint 8.
 
 ## Bảo mật Phase 1
-Chưa có đăng nhập (một người dùng trên một máy) – mọi cổng chỉ mở trên `127.0.0.1`. **Không mở cổng ra mạng LAN/Internet** trước khi có Sprint 8 (đăng nhập + phân quyền).
+Từ Sprint 9 có đăng nhập, phân quyền theo vai trò và sao lưu/phục hồi (lần đầu mở web sẽ tạo tài khoản quản trị). Mặc định các cổng chỉ mở trên `127.0.0.1`; muốn dùng trong mạng LAN xem INSTALLATION_GUIDE.md (nên dùng HTTPS).

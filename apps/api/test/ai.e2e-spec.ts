@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import request from 'supertest';
+import { authed } from './auth-helper';
 import { resetEnvCache } from '../src/config/env';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { startStub } = require('./ai-stub-server.js') as { startStub: (port?: number, key?: string) => Promise<Stub> };
@@ -54,7 +54,7 @@ describe('Sprint 6 – Tích hợp AI (máy chủ AI giả lập)', () => {
   let docId: string;
   let imgDocId: string;
   const models: Record<string, string> = {};
-  const http = () => request(app.getHttpServer());
+  const http = () => authed(app.getHttpServer());
   const GROQ_KEY = 'sk-stub-key-0001';
 
   beforeAll(async () => {
@@ -90,10 +90,10 @@ describe('Sprint 6 – Tích hợp AI (máy chủ AI giả lập)', () => {
   });
 
   describe('Cấu hình provider & API Key', () => {
-    it('tạo sẵn 4 provider ở trạng thái TẮT, không trả key', async () => {
+    it('tạo sẵn 5 provider ở trạng thái TẮT, không trả key', async () => {
       const r = (await http().get('/api/ai/providers').expect(200)).body;
       expect(r.encryptionConfigured).toBe(true);
-      expect(r.providers.map((p: { code: string }) => p.code)).toEqual(['GEMINI', 'GROQ', 'OLLAMA', 'OPENAI']);
+      expect(r.providers.map((p: { code: string }) => p.code)).toEqual(['GEMINI', 'GROQ', 'OLLAMA', 'OPENAI', 'ANTHROPIC']);
       for (const p of r.providers) {
         expect(p.enabled).toBe(false);
         expect(p).not.toHaveProperty('apiKeyEncrypted');
@@ -332,6 +332,80 @@ describe('Sprint 6 – Tích hợp AI (máy chủ AI giả lập)', () => {
       await http().delete(`/api/ai/conversations/${convId}?confirm=true`).expect(200);
       await http().get(`/api/ai/conversations/${convId}`).expect(404);
       expect(await prisma.aiMessage.count({ where: { conversationId: convId } })).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Anthropic Claude (Sprint 9b, máy chủ giả lập)', () => {
+    const an: Record<string, string> = {};
+    let anConv: string;
+
+    it('key sai → lỗi xác thực, không lộ key; key đúng → lấy danh sách model (SDK chính thức)', async () => {
+      await http().put('/api/ai/providers/ANTHROPIC/key').send({ apiKey: 'sk-ant-wrong-key-777' }).expect(200);
+      await http().put('/api/ai/providers/ANTHROPIC').send({ enabled: true, baseUrl: `${stub.base}/an`, monthlyTokenLimit: null, blockOverLimit: false }).expect(200);
+      const bad = (await http().post('/api/ai/providers/ANTHROPIC/test').expect(201)).body;
+      expect(bad.ok).toBe(false);
+      expect(bad.message).toMatch(/API Key|xác thực/);
+      expect(bad.message).not.toContain('sk-ant-wrong-key-777');
+      await http().put('/api/ai/providers/ANTHROPIC/key').send({ apiKey: GROQ_KEY }).expect(200);
+      expect((await http().post('/api/ai/providers/ANTHROPIC/test').expect(201)).body).toMatchObject({ ok: true, models: 4 });
+      const q = stub.requests.filter((x) => x.path.startsWith('/an/v1/models')).pop()!;
+      expect(q.headers.authorization).toBe(`Bearer ${GROQ_KEY}`);
+      expect(q.headers['anthropic-version']).toBeTruthy();
+      expect(q.path).not.toContain(GROQ_KEY);
+      const p = (await http().get('/api/ai/providers').expect(200)).body.providers.find((x: { code: string }) => x.code === 'ANTHROPIC');
+      expect(p).toMatchObject({ name: 'Anthropic Claude', hasApiKey: true, lastTestOk: true });
+      for (const m of p.models) {
+        // Không tự gán năng lực đọc ảnh — người dùng phải tự xác nhận
+        expect(m).toMatchObject({ source: 'PROVIDER_LIST', supportsVision: false });
+        an[m.modelId] = m.id;
+      }
+      expect(p.models.find((m: { modelId: string }) => m.modelId === 'stub-chat')).toMatchObject({ displayName: 'Stub stub-chat', contextWindow: 200000 });
+    });
+
+    it('hỏi đáp qua Claude: 429 → chuyển model dự phòng; không gửi temperature; ghi nhật ký', async () => {
+      await http().put('/api/ai/routing').send({ primaryModelId: an['stub-ratelimit'], fallbackModelIds: [an['stub-chat']], visionModelId: null }).expect(200);
+      anConv = (await http().post('/api/ai/conversations').send({ projectId, title: 'Hỏi Claude' }).expect(201)).body.id;
+      const r = (await http().post(`/api/ai/conversations/${anConv}/messages`).send({ task: 'CHAT', content: 'Dự án này gồm những gì?' }).expect(201)).body;
+      expect(r.assistantMessage).toMatchObject({ status: 'OK', providerCode: 'ANTHROPIC', modelId: 'stub-chat' });
+      expect(r.assistantMessage.content).toContain('STUB trả lời: Dự án này gồm những gì?');
+      expect(r.attempts.map((a: { model: string; ok: boolean; errorCode?: string }) => [a.model, a.ok, a.errorCode ?? null])).toEqual([['stub-ratelimit', false, 'RATE_LIMIT'], ['stub-chat', true, null]]);
+      const sent = stub.requests.filter((q) => q.path === '/an/v1/messages').pop()!;
+      const body = sent.body as { temperature?: number; max_tokens: number; system: string; model: string };
+      expect(body.temperature).toBeUndefined();
+      expect(body.max_tokens).toBeGreaterThanOrEqual(16000);
+      expect(body.system).toContain('KHÔNG đưa ra giá vốn');
+      expect(sent.headers.authorization).toBe(`Bearer ${GROQ_KEY}`);
+      const logs = await prisma.aiUsageLog.findMany({ where: { conversationId: anConv }, orderBy: { attemptNo: 'asc' } });
+      expect(logs.map((l) => [l.providerCode, l.status, l.errorCode])).toEqual([['ANTHROPIC', 'ERROR', 'RATE_LIMIT'], ['ANTHROPIC', 'SUCCESS', null]]);
+      expect(logs[1].inputTokens).toBeGreaterThan(0);
+      expect(logs[1].outputTokens).toBe(30);
+    });
+
+    it('phân tích yêu cầu (JSON) qua Claude trả kết quả có cấu trúc', async () => {
+      await http().put('/api/ai/routing').send({ primaryModelId: an['stub-chat'], fallbackModelIds: [], visionModelId: null }).expect(200);
+      const r = (await http().post(`/api/ai/conversations/${anConv}/messages`).send({ task: 'ANALYZE', content: 'Phân tích yêu cầu' }).expect(201)).body;
+      expect(r.assistantMessage.status).toBe('OK');
+      expect(Object.keys(r.assistantMessage.result)).toContain('summary');
+    });
+
+    it('hết credit → báo rõ hết hạn mức, không lộ key', async () => {
+      await http().put('/api/ai/routing').send({ primaryModelId: an['stub-quota'], fallbackModelIds: [], visionModelId: null }).expect(200);
+      const r = (await http().post(`/api/ai/conversations/${anConv}/messages`).send({ task: 'CHAT', content: 'x' }).expect(201)).body;
+      expect(r.assistantMessage.status).toBe('ERROR');
+      expect(r.attempts[0].errorCode).toBe('QUOTA');
+      expect(JSON.stringify(r)).not.toContain(GROQ_KEY);
+    });
+
+    it('Claude từ chối (refusal) → báo lỗi rõ, không coi là câu trả lời', async () => {
+      await http().post('/api/ai/providers/ANTHROPIC/models').send({ modelId: 'stub-refusal', displayName: 'Stub refusal', supportsVision: false, supportsJson: true, supportsReasoning: true, contextWindow: 200000, priceInPerMTok: null, priceOutPerMTok: null, capabilityVerified: false, isActive: true }).expect(201);
+      const p = (await http().get('/api/ai/providers').expect(200)).body.providers.find((x: { code: string }) => x.code === 'ANTHROPIC');
+      const refusal = p.models.find((m: { modelId: string }) => m.modelId === 'stub-refusal').id;
+      await http().put('/api/ai/routing').send({ primaryModelId: refusal, fallbackModelIds: [], visionModelId: null }).expect(200);
+      const r = (await http().post(`/api/ai/conversations/${anConv}/messages`).send({ task: 'CHAT', content: 'x' }).expect(201)).body;
+      expect(r.assistantMessage.status).toBe('ERROR');
+      expect(r.assistantMessage.errorMessage).toMatch(/từ chối/);
+      await http().put('/api/ai/routing').send({ primaryModelId: null, fallbackModelIds: [], visionModelId: null }).expect(200);
+      await http().put('/api/ai/providers/ANTHROPIC').send({ enabled: false, baseUrl: `${stub.base}/an`, monthlyTokenLimit: null, blockOverLimit: false }).expect(200);
     });
   });
 });

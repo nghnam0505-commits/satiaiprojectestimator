@@ -8,11 +8,13 @@ import { z } from 'zod';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { UuidPipe } from '../common/uuid.pipe';
 import { DocumentsService } from './documents.service';
+import { Perm } from '../auth/decorators';
 
 const uploadBodySchema = documentUploadMetaSchema.extend({ title: z.string().trim().max(255).optional() });
 const ocrRequestSchema = z.object({ pages: z.array(z.number().int().min(1)).max(10, 'OCR tối đa 10 trang mỗi lần').optional() });
 const versionBodySchema = z.object({ note: z.string().trim().max(1000).optional() });
 
+@Perm('document.read', 'document.write')
 @Controller('projects/:projectId/documents')
 export class DocumentsController {
   constructor(private readonly service: DocumentsService) {}
@@ -75,6 +77,7 @@ export class DocumentsController {
   }
 
   /** OCR (Tesseract, chạy cục bộ) – xem trước chữ nhận dạng được kèm độ tin cậy */
+  @Perm('document.read')
   @Post(':documentId/versions/:versionNo/ocr')
   ocr(
     @Param('projectId', UuidPipe) projectId: string,
@@ -85,6 +88,7 @@ export class DocumentsController {
     return this.service.ocr(projectId, documentId, versionNo, body.pages);
   }
 
+  @Perm('document.delete')
   @Delete(':documentId')
   remove(
     @Param('projectId', UuidPipe) projectId: string,

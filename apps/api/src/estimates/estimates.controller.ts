@@ -8,7 +8,9 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { UuidPipe } from '../common/uuid.pipe';
 import { EstimatesService } from './estimates.service';
 import { RatesNormsService } from './rates-norms.service';
+import { Perm } from '../auth/decorators';
 
+@Perm('cost.read', 'library.write')
 @Controller()
 export class RatesNormsController {
   constructor(private readonly service: RatesNormsService) {}
@@ -28,6 +30,7 @@ export class RatesNormsController {
     return this.service.updateTaxRate(id, body);
   }
 
+  @Perm('boq.read')
   @Get('norms')
   norms(@Query('includeInactive') includeInactive?: string, @Query('confirmedOnly') confirmedOnly?: string) {
     return this.service.norms({ includeInactive: includeInactive === 'true', confirmedOnly: confirmedOnly === 'true' });
@@ -43,6 +46,7 @@ export class RatesNormsController {
     return this.service.newNormVersion(id, body);
   }
 
+  @Perm('library.confirm')
   @Post('norms/:id/confirm')
   confirm(@Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(normConfirmSchema)) body: { confirmedBy: string }) {
     return this.service.confirmNorm(id, body.confirmedBy);
@@ -53,6 +57,7 @@ export class RatesNormsController {
     return this.service.setNormActive(id, false);
   }
 
+  @Perm('boq.read')
   @Get('labor-rates')
   laborRates(@Query('includeInactive') includeInactive?: string, @Query('confirmedOnly') confirmedOnly?: string) {
     return this.service.laborRates({ includeInactive: includeInactive === 'true', confirmedOnly: confirmedOnly === 'true' });
@@ -68,6 +73,7 @@ export class RatesNormsController {
     return this.service.newLaborRateVersion(id, body);
   }
 
+  @Perm('library.confirm')
   @Post('labor-rates/:id/confirm')
   confirmLaborRate(@Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(normConfirmSchema)) body: { confirmedBy: string }) {
     return this.service.confirmLaborRate(id, body.confirmedBy);
@@ -79,6 +85,7 @@ export class RatesNormsController {
   }
 }
 
+@Perm('cost.read')
 @Controller()
 export class EstimatesListController {
   constructor(private readonly service: EstimatesService) {}
@@ -90,6 +97,7 @@ export class EstimatesListController {
   }
 }
 
+@Perm('cost.read', 'cost.write')
 @Controller('projects/:projectId/estimate')
 export class EstimatesController {
   constructor(private readonly service: EstimatesService) {}
@@ -155,6 +163,7 @@ export class EstimatesController {
     return this.service.getRevision(projectId, no);
   }
 
+  @Perm('estimate.approve')
   @Post('approvals')
   approve(@Param('projectId', UuidPipe) projectId: string, @Body(new ZodValidationPipe(estimateApprovalSchema)) body: { revisionNo: number; action: 'APPROVE' | 'REJECT'; note?: string }) {
     return this.service.approve(projectId, body);

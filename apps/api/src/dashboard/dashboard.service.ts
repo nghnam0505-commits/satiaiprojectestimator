@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { STATUS_GROUPS, type ProjectListQuery } from '@sati/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
 import { buildProjectWhere } from '../projects/projects.service';
+import { requestContext } from '../auth/request-context';
 
 /**
  * Dashboard tổng quan (Module 01).
@@ -46,7 +47,9 @@ export class DashboardService {
     ]);
 
     // Tài chính: lấy từ PHIÊN BẢN DỰ TOÁN ĐÃ LƯU gần nhất của từng dự án (số liệu cố định, có thể đối chiếu).
-    const estimates = await this.prisma.estimate.findMany({
+    // Sprint 9: giá trị dự toán, giá vốn, lợi nhuận chỉ trả cho người có quyền cost.read.
+    const canSeeCost = requestContext.getStore()?.user?.permissions.has('cost.read') ?? false;
+    const estimates = !canSeeCost ? [] : await this.prisma.estimate.findMany({
       where: { project: base, revisions: { some: {} } },
       select: {
         status: true,
@@ -85,7 +88,10 @@ export class DashboardService {
         /** Margin bình quân gia quyền = Tổng lợi nhuận / Tổng giá bán */
         averageMargin: hasFinance && totalValue.gt(0) ? totalProfit.div(totalValue).toDecimalPlaces(6).toString() : null,
         estimatesCount: estimates.length,
-        reason: hasFinance ? 'Theo phiên bản dự toán đã lưu gần nhất của từng dự án' : 'Chưa có dự án nào lưu phiên bản dự toán',
+        restricted: !canSeeCost,
+        reason: !canSeeCost
+          ? 'Bạn không có quyền xem giá trị dự toán, giá vốn và lợi nhuận'
+          : hasFinance ? 'Theo phiên bản dự toán đã lưu gần nhất của từng dự án' : 'Chưa có dự án nào lưu phiên bản dự toán',
       },
       alerts: {
         overBudgetProjects: hasFinance ? overBudget.length : null,

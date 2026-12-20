@@ -19,6 +19,8 @@ docker compose up -d --build
 ```
 Lần đầu mất khoảng 5–15 phút để tải và build. Khi xong, mở trình duyệt: **http://localhost:3000**
 
+Lần đầu: trang đăng nhập hiện **Thiết lập lần đầu** – tạo tài khoản Quản trị hệ thống (email + mật khẩu ≥ 10 ký tự có chữ và số), sau đó vào **Người dùng & phân quyền** để tạo tài khoản cho từng người.
+
 Kiểm tra: vào **Cài đặt hệ thống** – cả 3 mục (Cơ sở dữ liệu, Thư mục lưu trữ, Dịch vụ xử lý tài liệu) phải có dấu ✓.
 
 ### 5. Dừng / khởi động lại
@@ -29,18 +31,26 @@ docker compose logs api  # xem nhật ký khi có lỗi
 ```
 **Không** chạy `docker compose down -v` – lệnh này XÓA database.
 
-### 6. Dữ liệu nằm ở đâu – sao lưu thủ công (trước khi có Sprint 8)
+### 6. Dữ liệu nằm ở đâu – sao lưu và phục hồi
 - Database: volume Docker `sati-estimator_pgdata`.
 - File dự án: thư mục `storage/` trong thư mục mã nguồn.
 
-Sao lưu database:
-```powershell
-docker compose exec -T db pg_dump -U sati -Fc sati_estimator > storage/backups/sati_YYYYMMDD.dump
-```
-Sau đó sao chép cả thư mục `storage/` sang ổ khác. Phục hồi:
-```powershell
-docker compose exec -T db pg_restore -U sati -d sati_estimator --clean --if-exists < storage/backups/sati_YYYYMMDD.dump
-```
+- Bản sao lưu: thư mục `backups/` trong thư mục mã nguồn. Mỗi bản là một thư mục `sati-backup-<ngày>-<giờ>-xxxx` gồm `database.dump`, `storage.tar.gz`, `manifest.json` (mã SHA-256, số bản ghi).
+
+**Sao lưu**
+- Tự động: mặc định mỗi 24 giờ, giữ 14 bản tự động gần nhất (đổi bằng `BACKUP_INTERVAL_HOURS`, `BACKUP_KEEP` trong `.env`; `0` = tắt). Bản tạo tay không bao giờ tự xóa.
+- Trên giao diện: **Sao lưu dữ liệu** → **Sao lưu ngay** (quyền quản trị).
+- Dòng lệnh: `docker compose exec api node apps/api/dist/backup/cli.js backup --note "ghi chú"`.
+- **Chép thư mục `backups/` sang ổ khác / máy khác định kỳ** (ổ USB, NAS, Google Drive…). Bản sao lưu chứa toàn bộ dữ liệu (kể cả giá vốn) và không mã hóa – cất nơi an toàn.
+
+**Phục hồi** (thay toàn bộ dữ liệu hiện tại bằng bản sao lưu)
+1. Xem danh sách: `docker compose run --rm --no-deps api node apps/api/dist/backup/cli.js list`
+2. Dừng ứng dụng: `docker compose stop web api` (database `db` vẫn chạy).
+3. Phục hồi: `docker compose run --rm --no-deps api node apps/api/dist/backup/cli.js restore <tên-bản-sao-lưu> --yes`
+   - Công cụ kiểm tra SHA-256 trước (hỏng → dừng, không đụng dữ liệu), **tự tạo bản sao lưu “Trước phục hồi”** của dữ liệu hiện tại, phục hồi database trong một giao dịch, chuyển file cũ vào `storage/.truoc-phuc-hoi-<thời điểm>/` rồi giải nén file từ bản sao lưu, cuối cùng đối chiếu số bản ghi.
+4. Chạy lại: `docker compose start api web`.
+
+Trên macOS/Linux có thể dùng `./scripts/restore.sh --docker <tên>` (tự làm bước 2–4, hỏi xác nhận). Phục hồi phải dùng cùng phiên bản ứng dụng với lúc sao lưu (xem `migrations` trong `manifest.json`).
 
 ### 7. Cập nhật phiên bản mới
 Thay mã nguồn (giữ nguyên `.env` và `storage/`), rồi chạy `docker compose up -d --build`. Migration database được áp dụng tự động khi API khởi động.
@@ -72,6 +82,13 @@ pnpm dev:web    # http://localhost:3000
 ```
 
 Kiểm thử toàn bộ: `./scripts/check-all.sh` (cần database kiểm thử riêng trong `DATABASE_URL_TEST`).
+
+**Sao lưu / phục hồi khi chạy trực tiếp** (Sprint 9): cần `pg_dump` / `pg_restore` **phiên bản 16** (cùng phiên bản chính với PostgreSQL) và `tar`.
+- Ubuntu/Debian: `sudo apt-get install postgresql-client-16` (kho PGDG nếu bản phân phối chưa có).
+- Windows: đi kèm bộ cài PostgreSQL 16 – đặt trong `.env`: `PG_DUMP_PATH="C:\Program Files\PostgreSQL\16\bin\pg_dump.exe"`, `PG_RESTORE_PATH="C:\Program Files\PostgreSQL\16\bin\pg_restore.exe"`. Windows 10/11 có sẵn `tar`.
+- Lệnh (sau khi `pnpm --filter @sati/api build`): `node apps/api/dist/backup/cli.js backup|list|verify <tên>|restore <tên> --yes` – hoặc `./scripts/backup.sh`, `./scripts/restore.sh`. Dừng API và web trước khi phục hồi. Lập lịch ngoài ứng dụng: Task Scheduler (Windows) / cron chạy lệnh `backup`.
+
+**Mở cho máy khác trong mạng LAN** (tùy chọn): mặc định các cổng chỉ mở trên máy cài đặt. Muốn dùng từ máy khác cần sửa `ports` trong `docker-compose.yml`, `CORS_ORIGIN` và `NEXT_PUBLIC_API_URL` theo địa chỉ máy chủ; nên đặt sau HTTPS (reverse proxy) và đặt `COOKIE_SECURE=true`.
 
 ## Xử lý sự cố thường gặp
 

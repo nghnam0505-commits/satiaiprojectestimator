@@ -3,8 +3,10 @@ import { cadToBoqSchema, type CadToBoqInput } from '@sati/shared-types';
 import { UuidPipe } from '../common/uuid.pipe';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { CadService } from './cad.service';
+import { Perm } from '../auth/decorators';
 
 /** Đọc bản vẽ CAD (DXF/DWG) – Sprint 8 */
+@Perm('document.read', 'document.write')
 @Controller('projects/:projectId')
 export class CadController {
   constructor(private readonly cad: CadService) {}
@@ -28,6 +30,7 @@ export class CadController {
     return this.cad.get(projectId, id);
   }
 
+  @Perm(['document.read', 'boq.write'])
   @Post('cad-analyses/:id/to-boq')
   toBoq(@Param('projectId', UuidPipe) projectId: string, @Param('id', UuidPipe) id: string, @Body(new ZodValidationPipe(cadToBoqSchema)) body: CadToBoqInput) {
     return this.cad.toBoq(projectId, id, body);

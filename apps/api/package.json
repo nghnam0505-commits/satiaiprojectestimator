@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
+    "backup:cli": "node dist/backup/cli.js",
     "start:dev": "nest start --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -13,6 +14,7 @@
     "test:e2e": "jest --config test/jest-e2e.config.js --runInBand"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@nestjs/common": "^11.2.12",
     "@nestjs/core": "^11.2.12",
     "@nestjs/platform-express": "^11.2.12",

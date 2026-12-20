@@ -3,46 +3,26 @@
  * KHÔNG tạo dự án, khách hàng, vật tư hay giá giả. Chạy lại nhiều lần an toàn (idempotent).
  */
 import { PrismaClient } from '@prisma/client';
+import { PERMISSIONS, PERMISSION_LABELS, SYSTEM_ROLES } from '../../packages/shared-types/src/auth';
 
 const prisma = new PrismaClient();
 
-const ROLES = [
-  { code: 'ADMIN', name: 'Quản trị hệ thống' },
-  { code: 'PROJECT_MANAGER', name: 'Quản lý dự án' },
-  { code: 'TECHNICAL_ENGINEER', name: 'Kỹ sư kỹ thuật' },
-  { code: 'ESTIMATOR', name: 'Dự toán viên' },
-  { code: 'PURCHASING', name: 'Mua hàng' },
-  { code: 'ACCOUNTANT', name: 'Kế toán' },
-  { code: 'VIEWER', name: 'Chỉ xem' },
-];
-
-const PERMISSIONS = [
-  'project.read', 'project.write', 'project.delete', 'project.status',
-  'customer.read', 'customer.write', 'customer.delete',
-  'document.read', 'document.write', 'document.delete',
-  'cost.read', 'cost.write', 'quotation.read', 'quotation.write',
-  'ai.use', 'ai.configure', 'system.configure', 'backup.run',
-];
-
-const ROLE_PERMS: Record<string, string[] | '*'> = {
-  ADMIN: '*',
-  PROJECT_MANAGER: PERMISSIONS.filter((p) => !p.startsWith('system.') && p !== 'ai.configure' && p !== 'backup.run'),
-  TECHNICAL_ENGINEER: ['project.read', 'customer.read', 'document.read', 'document.write', 'ai.use'],
-  ESTIMATOR: ['project.read', 'customer.read', 'document.read', 'document.write', 'cost.read', 'cost.write', 'quotation.read', 'quotation.write', 'ai.use'],
-  PURCHASING: ['project.read', 'document.read', 'cost.read', 'cost.write'],
-  ACCOUNTANT: ['project.read', 'customer.read', 'cost.read', 'quotation.read'],
-  VIEWER: ['project.read', 'customer.read', 'document.read'],
-};
+// Vai trò + quyền: nguồn duy nhất ở @sati/shared-types (auth.ts). Seed ĐỒNG BỘ quyền của vai trò hệ thống mỗi lần chạy.
+const ROLES = SYSTEM_ROLES;
 
 async function main() {
   for (const code of PERMISSIONS) {
-    await prisma.permission.upsert({ where: { code }, update: {}, create: { code } });
+    await prisma.permission.upsert({ where: { code }, update: { description: PERMISSION_LABELS[code] }, create: { code, description: PERMISSION_LABELS[code] } });
   }
-  const perms = await prisma.permission.findMany();
+  // Quyền cũ không còn dùng (vd. cost.write cũ vẫn giữ mã) – xóa liên kết của quyền không còn trong danh sách
+  const stale = await prisma.permission.findMany({ where: { code: { notIn: PERMISSIONS } } });
+  if (stale.length) await prisma.rolePermission.deleteMany({ where: { permissionId: { in: stale.map((p) => p.id) } } });
+  const perms = await prisma.permission.findMany({ where: { code: { in: PERMISSIONS } } });
   for (const r of ROLES) {
-    const role = await prisma.role.upsert({ where: { code: r.code }, update: { name: r.name }, create: r });
-    const codes = ROLE_PERMS[r.code] === '*' ? PERMISSIONS : (ROLE_PERMS[r.code] as string[]);
-    for (const p of perms.filter((x) => codes.includes(x.code))) {
+    const role = await prisma.role.upsert({ where: { code: r.code }, update: { name: r.name }, create: { code: r.code, name: r.name } });
+    const wanted = perms.filter((x) => (r.permissions as string[]).includes(x.code));
+    await prisma.rolePermission.deleteMany({ where: { roleId: role.id, permissionId: { notIn: wanted.map((p) => p.id) } } });
+    for (const p of wanted) {
       await prisma.rolePermission.upsert({
         where: { roleId_permissionId: { roleId: role.id, permissionId: p.id } },
         update: {},

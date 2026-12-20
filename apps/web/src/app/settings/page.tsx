@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const { data, isLoading, error, refetch, isFetching } = useQuery({ queryKey: ['health'], queryFn: () => api<Health>('/health') });
   return (
     <div className="max-w-3xl space-y-5">
-      <PageHeader title="Cài đặt hệ thống" description="Tình trạng hệ thống, thông tin doanh nghiệp in trên file xuất, thuế suất VAT. Sao lưu/phục hồi sẽ bổ sung ở Sprint 8." />
+      <PageHeader title="Cài đặt hệ thống" description="Tình trạng hệ thống, thông tin doanh nghiệp in trên file xuất, thuế suất VAT. Sao lưu dữ liệu ở mục “Sao lưu dữ liệu”." />
       <Card>
         <CardHeader><CardTitle>Kiểm tra hệ thống</CardTitle><button className="text-xs text-accent hover:underline" onClick={() => refetch()}>{isFetching ? 'Đang kiểm tra...' : 'Kiểm tra lại'}</button></CardHeader>
         <CardContent className="space-y-3 text-sm">

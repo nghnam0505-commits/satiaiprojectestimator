@@ -5,7 +5,7 @@ import { PrismaClient } from '@prisma/client';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import request from 'supertest';
+import { authed } from './auth-helper';
 import { resetEnvCache } from '../src/config/env';
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
@@ -47,7 +47,7 @@ describe('SATI API – Sprint 2: vật tư, NCC, giá vốn, import (PostgreSQL 
     fs.rmSync(storageRoot, { recursive: true, force: true });
   });
 
-  const http = () => request(app.getHttpServer());
+  const http = () => authed(app.getHttpServer());
   let unitCai: string;
   let unitMet: string;
   let catTb: string;

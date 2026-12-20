@@ -11,7 +11,9 @@ import { CatalogService } from './catalog.service';
 import { MaterialsService } from './materials.service';
 import { SuppliersService } from './suppliers.service';
 import { QuotesService } from './quotes.service';
+import { Perm } from '../auth/decorators';
 
+@Perm('project.read', 'material.write')
 @Controller()
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
@@ -37,6 +39,7 @@ export class CatalogController {
   }
 }
 
+@Perm('material.read', 'material.write')
 @Controller('materials')
 export class MaterialsController {
   constructor(private readonly service: MaterialsService) {}
@@ -78,6 +81,7 @@ export class MaterialsController {
   }
 }
 
+@Perm('material.read', 'material.write')
 @Controller('suppliers')
 export class SuppliersController {
   constructor(private readonly service: SuppliersService) {}
@@ -103,6 +107,7 @@ export class SuppliersController {
   }
 }
 
+@Perm('material.read', 'material.write')
 @Controller('supplier-quotes')
 export class QuotesController {
   constructor(private readonly service: QuotesService) {}

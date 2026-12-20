@@ -9,7 +9,9 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { UuidPipe } from '../common/uuid.pipe';
 import { BoqService } from './boq.service';
+import { Perm } from '../auth/decorators';
 
+@Perm('project.read', 'boq.write')
 @Controller()
 export class DisciplinesController {
   constructor(private readonly service: BoqService) {}
@@ -24,12 +26,14 @@ export class DisciplinesController {
     return this.service.createDiscipline(body);
   }
 
+  @Perm('boq.read')
   @Get('boq')
   sheets() {
     return this.service.listSheets();
   }
 }
 
+@Perm('boq.read', 'boq.write')
 @Controller('projects/:projectId/boq')
 export class BoqController {
   constructor(private readonly service: BoqService) {}
@@ -108,11 +112,13 @@ export class BoqController {
     return this.service.refreshLibraryCosts(projectId);
   }
 
+  @Perm('boq.approve')
   @Post('approve')
   approve(@Param('projectId', UuidPipe) projectId: string, @Body(new ZodValidationPipe(boqApproveSchema)) body: { itemIds: string[]; note?: string }) {
     return this.service.approve(projectId, body.itemIds, body.note);
   }
 
+  @Perm('boq.approve')
   @Post('unlock')
   unlock(@Param('projectId', UuidPipe) projectId: string, @Body(new ZodValidationPipe(boqUnlockSchema)) body: { itemIds: string[]; reason: string }) {
     return this.service.unlock(projectId, body.itemIds, body.reason);

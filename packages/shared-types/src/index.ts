@@ -9,3 +9,4 @@ export * from './quotation';
 export * from './ai';
 export * from './design';
 export * from './cad';
+export * from './auth';

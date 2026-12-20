@@ -3,8 +3,10 @@ import { importConfirmSchema, importCreateSchema, type ImportConfirmInput, type 
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { UuidPipe } from '../common/uuid.pipe';
 import { ImportsService } from './imports.service';
+import { Perm } from '../auth/decorators';
 
 /** Import bảng dự toán / báo giá SatiGroup từ Excel (Phần 18). */
+@Perm('material.read', 'material.write')
 @Controller('imports')
 export class ImportsController {
   constructor(private readonly service: ImportsService) {}
